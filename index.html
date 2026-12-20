@@ -1911,26 +1911,37 @@ function b3displace(THREE, geo, img, mat, amp, grp, S, sideMat){
   mat.map = ct; mat.transparent = true; mat.alphaTest = 0.45;
   mat.depthWrite = true; mat.needsUpdate = true;
 
-  /* real thickness: a side wall dropped from every silhouette pixel, so the waffle
-     is an object with an edge rather than a picture lying on the plate */
+  /* real thickness: a thin edge wall under the silhouette. Heights are smoothed along
+     the boundary and the depth is kept small, so it reads as a crust edge, not a fence. */
   if (grp){
-    const cell = S / N, half = S / 2, depth = 0.10;
+    const cell = S / N, half = S / 2, depth = 0.022;
     const pos = [], nor = [];
+    const hAt = (px, py) => {
+      let acc = 0, n2 = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++){
+        const x2 = px + dx, y2 = py + dy;
+        if (x2 < 0 || y2 < 0 || x2 >= N || y2 >= N) continue;
+        const k2 = y2 * N + x2; if (bg[k2]) continue;
+        let v = (lum[k2] - 0.24) / 0.58; v = Math.max(0, Math.min(1, v));
+        acc += v * v * (3 - 2 * v); n2++;
+      }
+      return (n2 ? acc / n2 : 0) * amp;
+    };
     const quad = (x0, z0, x1, z1, h0, h1, nx, nz) => {
-      const a = [x0, h0, z0], b = [x1, h1, z1], c = [x1, -depth, z1], d = [x0, -depth, z0];
-      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-      for (let k2 = 0; k2 < 6; k2++) nor.push(nx, 0.15, nz);
+      pos.push(x0, h0, z0, x1, h1, z1, x1, -depth, z1);
+      pos.push(x0, h0, z0, x1, -depth, z1, x0, -depth, z0);
+      for (let k2 = 0; k2 < 6; k2++) nor.push(nx, 0.05, nz);
     };
     for (let py = 0; py < N; py++){
       for (let px = 0; px < N; px++){
         const idx = py * N + px;
         if (bg[idx]) continue;
-        const h = (() => { let v = (lum[idx] - 0.24) / 0.58; v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v) * amp; })();
         const x = -half + px * cell, z = -half + py * cell;
-        if (px + 1 < N && bg[idx + 1]) quad(x + cell, z, x + cell, z + cell, h, h, 1, 0);
-        if (px > 0 && bg[idx - 1]) quad(x, z + cell, x, z, h, h, -1, 0);
-        if (py + 1 < N && bg[idx + N]) quad(x, z + cell, x + cell, z + cell, h, h, 0, 1);
-        if (py > 0 && bg[idx - N]) quad(x + cell, z, x, z, h, h, 0, -1);
+        const h = hAt(px, py);
+        if (px + 1 < N && bg[idx + 1]) quad(x + cell, z, x + cell, z + cell, h, hAt(px + 1, py), 1, 0);
+        if (px > 0 && bg[idx - 1]) quad(x, z + cell, x, z, h, hAt(px - 1, py), -1, 0);
+        if (py + 1 < N && bg[idx + N]) quad(x, z + cell, x + cell, z + cell, h, hAt(px, py + 1), 0, 1);
+        if (py > 0 && bg[idx - N]) quad(x + cell, z, x, z, h, hAt(px, py - 1), 0, -1);
       }
     }
     if (pos.length){
@@ -1938,8 +1949,9 @@ function b3displace(THREE, geo, img, mat, amp, grp, S, sideMat){
       wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       wg.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
       const wallMat = (sideMat || mat).clone();
-      wallMat.color = new THREE.Color(0xc98a3e); wallMat.map = null; wallMat.alphaMap = null;
-      wallMat.transparent = false; wallMat.side = THREE.DoubleSide; wallMat.roughness = 0.88;
+      wallMat.color = new THREE.Color(0xd39a5c); wallMat.map = null; wallMat.alphaMap = null;
+      wallMat.transparent = false; wallMat.side = THREE.DoubleSide;
+      wallMat.roughness = 1.0; wallMat.clearcoat = 0; wallMat.envMapIntensity = 0.25;
       const wall = new THREE.Mesh(wg, wallMat);
       wall.position.y = 0.006; wall.castShadow = false; wall.receiveShadow = false;
       grp.add(wall);
