@@ -910,6 +910,9 @@ function renderCart(){
     if (l.custom){
       detail += '<div class="idet">Base: ' + esc(l.custom.base) + ' &middot; ' + money0(l.custom.basePrice) + '</div>';
       (l.custom.scoops || []).forEach(s2 => { detail += '<div class="idet">+ ' + esc(s2[0]) + ' scoop &middot; ' + money0(s2[1]) + '</div>'; });
+      if (l.custom.sauce) detail += '<div class="idet">' + esc(l.custom.sauce) + ' sauce &middot; ' + (shopPrice("sauce", l.custom.sauce) === null ? 'shop sets price' : money0(shopPrice("sauce", l.custom.sauce))) + '</div>';
+      (l.custom.toppings || []).forEach(t2 => { const v = shopPrice("topping", t2); detail += '<div class="idet">+ ' + esc(t2) + ' &middot; ' + (v === null ? 'shop sets price' : money0(v)) + '</div>'; });
+      if (l.custom.size && l.custom.size !== "Full"){ const v = shopPrice("size", l.custom.size); detail += '<div class="idet">' + esc(l.custom.size) + ' size &middot; ' + (v === null ? 'shop sets price' : money0(v)) + '</div>'; }
     }
     html += '<div class="citem"><div class="nm">' + esc(l.name) +
       (sub ? '<span class="op">' + esc(l.opt || "") + (l.opt && l.prefs.length ? " &middot; " : "") + esc((l.prefs||[]).join(", ")) + '</span>' : '') +
@@ -1092,6 +1095,9 @@ function itemLineHTML(i, opts){
   if (i.custom){
     out += '<div class="idet">Base: ' + esc(i.custom.base) + ' &middot; ' + money0(i.custom.basePrice) + '</div>';
     (i.custom.scoops || []).forEach(s => { out += '<div class="idet">+ ' + esc(s[0]) + ' scoop &middot; ' + money0(s[1]) + '</div>'; });
+    if (i.custom.sauce) out += '<div class="idet">' + esc(i.custom.sauce) + ' sauce &middot; ' + (shopPrice("sauce", i.custom.sauce) === null ? 'shop sets price' : money0(shopPrice("sauce", i.custom.sauce))) + '</div>';
+    (i.custom.toppings || []).forEach(t2 => { const v = shopPrice("topping", t2); out += '<div class="idet">+ ' + esc(t2) + ' &middot; ' + (v === null ? 'shop sets price' : money0(v)) + '</div>'; });
+    if (i.custom.size && i.custom.size !== "Full"){ const v = shopPrice("size", i.custom.size); out += '<div class="idet">' + esc(i.custom.size) + ' size &middot; ' + (v === null ? 'shop sets price' : money0(v)) + '</div>'; }
   } else {
     const sub = [i.opt, (i.prefs || []).join(", ")].filter(Boolean).join(" \u00b7 ");
     if (sub) out += '<div class="idet">' + esc(sub) + '</div>';
@@ -1137,9 +1143,36 @@ function renderOwner(){
       : '<div class="warn">Demo build. Anyone with this link can see these orders, and anyone can change a status, because the public key reads and updates this table. A real shop would need logins before using this.</div>') +
     '<div id="ownerList"><p class="statusnote" style="margin-top:16px">Loading orders&hellip;</p></div>' +
     '<div class="pad" style="padding:0 14px 18px"><button class="btn ghost" id="ownSet">' +
-      (demo ? "Connect an order list" : "Settings") + '</button></div>';
+      (demo ? "Connect an order list" : "Settings") + '</button></div>' +
+    '<div class="pad" style="padding:0 14px 22px" id="shopPrices">' +
+      '<div class="optlabel" style="padding-left:0">Prices the shop sets</div>' +
+      '<p class="sub" style="margin:0 0 10px">Sauces, toppings and half size are not printed on the boards, so they have no price here. Fill them in and the app uses them everywhere - the customiser, the cart and the bill. Leave one blank and it keeps saying "shop sets this price".</p>' +
+      '<div id="shopPriceRows"></div></div>';
   $("ownSet").onclick = openSettings;
+  paintShopPrices();
   loadOwner();
+}
+
+function paintShopPrices(){
+  const box = $("shopPriceRows"); if (!box) return;
+  const rows = [];
+  SAUCES.forEach(x => rows.push(["sauce", x[0]]));
+  TOPPINGS.forEach(n => rows.push(["topping", n]));
+  rows.push(["size", "Half"]);
+  box.innerHTML = rows.map(r => {
+    const v = shopPrice(r[0], r[1]);
+    return '<div class="shoprow"><span>' + esc(r[1]) + ' <i>' + r[0] + '</i></span>' +
+      '<input type="number" min="0" step="1" inputmode="numeric" data-pk="' + r[0] + '" data-pn="' + esc(r[1]) + '"' +
+      ' placeholder="shop sets this" value="' + (v === null ? "" : v) + '"></div>';
+  }).join("");
+  box.querySelectorAll("input[data-pk]").forEach(inp => {
+    inp.onchange = () => {
+      const raw = inp.value.trim();
+      const val = raw === "" ? null : Math.max(0, Math.round(Number(raw)));
+      setShopPrice(inp.dataset.pk, inp.dataset.pn, (val === null || isNaN(val)) ? null : val);
+      toast(raw === "" ? "Cleared - stays shop-set" : "Saved");
+    };
+  });
 }
 
 async function loadOwner(){
@@ -1435,7 +1468,14 @@ const BUILD_BASES = {
   waffle: ["Cream Waffle","Hazelnut Waffle","Biscoff Waffle","Nutella Waffle","Pistachio Waffle"],
   sundae: ["Cream Waffle Sundae","Oreo Waffle Sundae","Caramel Waffle Sundae","Hazelnut Waffle Sundae","Biscoff Waffle Sundae","Nutella Waffle Sundae"]
 };
-const B = { kind:"waffle", base:"", scoops:[] };
+const SAUCES = [["Chocolate",0x3f1d12],["White chocolate",0xf3e6cf],["Caramel",0xb5711f],["Strawberry",0xd23a5a]];
+const TOPPINGS = ["Sprinkles","Chocolate chips","Crushed nuts","Wafer roll","Brownie bits","Biscoff crumb","Cherry","Whipped cream","Honey drizzle","Choco sticks"];
+const SIZES = ["Half","Full"];
+const SHOP_PK = "mg_shop_prices";
+function shopPrices(){ try{ return JSON.parse(localStorage.getItem(SHOP_PK) || "{}") || {}; }catch(e){ return {}; } }
+function shopPrice(kind, name){ const p = shopPrices(); const v = p[kind] && p[kind][name]; return (typeof v === "number" && v >= 0) ? v : null; }
+function setShopPrice(kind, name, val){ const p = shopPrices(); p[kind] = p[kind] || {}; if (val === null) delete p[kind][name]; else p[kind][name] = val; localStorage.setItem(SHOP_PK, JSON.stringify(p)); }
+const B = { kind:"waffle", base:"", scoops:[], sauce:"", toppings:[], size:"Full" };
 let b3 = null, b3raf = 0;
 
 function itemByName(n){
@@ -1446,7 +1486,19 @@ function buildPrice(){
   const it = itemByName(B.base);
   let t = it ? it.p : 0;
   B.scoops.forEach(s => { const f = SCOOPS.find(x => x[0] === s); if (f) t += f[1]; });
+  /* only real, shop-set prices are added. Anything unpriced is shown as a note, never as 0. */
+  if (B.sauce){ const v = shopPrice("sauce", B.sauce); if (v !== null) t += v; }
+  B.toppings.forEach(n => { const v = shopPrice("topping", n); if (v !== null) t += v; });
+  if (B.size !== "Full"){ const v = shopPrice("size", B.size); if (v !== null) t += v; }
   return t;
+}
+function buildUnpriced(){
+  const out = [];
+  if (B.sauce && shopPrice("sauce", B.sauce) === null) out.push("sauce");
+  const t = B.toppings.filter(n => shopPrice("topping", n) === null);
+  if (t.length) out.push(t.length === 1 ? "topping" : t.length + " toppings");
+  if (B.size !== "Full" && shopPrice("size", B.size) === null) out.push(B.size.toLowerCase() + " size");
+  return out;
 }
 
 function buildSkeleton(){
@@ -1458,9 +1510,12 @@ function buildSkeleton(){
     '<div class="b3panel">' +
       '<div class="optlabel">Base</div><div class="pills" id="b3bases"></div>' +
       '<div class="optlabel">Add a scoop <span class="b3cap" id="b3cap"></span></div><div class="pills" id="b3scoops"></div>' +
+      '<div class="optlabel">Sauce</div><div class="pills" id="b3sauces"></div>' +
+      '<div class="optlabel">Toppings <span class="b3cap" id="b3tcap">tap to add</span></div><div class="pills" id="b3tops"></div>' +
+      '<div class="optlabel">Size</div><div class="pills" id="b3sizes"></div>' +
       '<div class="b3foot"><div class="b3price"><span id="b3line"></span><b id="b3total"></b></div>' +
       '<button class="btn mango" id="b3add">Add to cart</button></div>' +
-      '<p class="footnote">Scoop prices are the shop\'s own per-scoop prices. Tax is added on the bill the same way as everything else.</p>' +
+      '<p class="footnote" id="b3note">Scoop prices are the shop\'s own per-scoop prices. Tax is added on the bill the same way as everything else.</p>' +
     '</div>';
 }
 
@@ -1477,9 +1532,25 @@ function paintBuild(){
   $("b3scoops").innerHTML = SCOOPS.map(s =>
     '<button class="pill' + (B.scoops.indexOf(s[0]) >= 0 ? " on" : "") + '" data-scoop="' + esc(s[0]) + '">' +
       esc(s[0]) + ' +' + money0(s[1]) + '</button>').join("");
+  $("b3sauces").innerHTML = SAUCES.map(x =>
+    '<button class="pill' + (B.sauce === x[0] ? " on" : "") + '" data-sauce="' + esc(x[0]) + '">' + esc(x[0]) + '</button>').join("");
+  $("b3tops").innerHTML = TOPPINGS.map(n =>
+    '<button class="pill' + (B.toppings.indexOf(n) >= 0 ? " on" : "") + '" data-topping="' + esc(n) + '">' + esc(n) + '</button>').join("");
+  $("b3sizes").innerHTML = SIZES.map(n =>
+    '<button class="pill' + (B.size === n ? " on" : "") + '" data-size="' + esc(n) + '">' + esc(n) + '</button>').join("");
   $("b3cap").innerHTML = B.scoops.length + '/3 &middot; real per-scoop prices';
-  $("b3line").textContent = B.base + (B.scoops.length ? ' + ' + B.scoops.length + ' scoop' + (B.scoops.length > 1 ? 's' : '') : '');
+  $("b3tcap").innerHTML = B.toppings.length ? B.toppings.length + ' added' : 'tap to add';
+  const bits = [B.base];
+  if (B.scoops.length) bits.push(B.scoops.length + ' scoop' + (B.scoops.length > 1 ? 's' : ''));
+  if (B.sauce) bits.push(B.sauce.toLowerCase() + ' sauce');
+  if (B.toppings.length) bits.push(B.toppings.length + ' topping' + (B.toppings.length > 1 ? 's' : ''));
+  if (B.size !== "Full") bits.push(B.size.toLowerCase() + ' size');
+  $("b3line").textContent = bits.join(' + ');
   $("b3total").textContent = money0(buildPrice());
+  const un = buildUnpriced();
+  $("b3note").innerHTML = un.length
+    ? 'Board prices are the shop\'s own. ' + un.join(', ') + ': the shop sets this price, so it is not included yet.'
+    : 'Scoop prices are the shop\'s own per-scoop prices. Tax is added on the bill the same way as everything else.';
 }
 
 function addCustomToCart(){
@@ -1489,7 +1560,9 @@ function addCustomToCart(){
     key:"custom-" + Date.now(), id:"custom",
     name:"Build your own " + (B.kind === "waffle" ? "waffle" : "waffle sundae"),
     p:buildPrice(), prefs:[], qty:1,
-    custom:{ kind:B.kind, base:B.base, basePrice:it.p, scoops:scoops }
+    custom:{ kind:B.kind, base:B.base, basePrice:it.p, scoops:scoops,
+      sauce:B.sauce, toppings:B.toppings.slice(), size:B.size,
+      unpriced:buildUnpriced() }
   });
   saveCart(); paintCartCount();
   toast("Added to cart");
@@ -1509,6 +1582,9 @@ function renderBuild(){
       const k = e.target.closest("[data-kind]");
       const b = e.target.closest("[data-base]");
       const s = e.target.closest("[data-scoop]");
+      const sa = e.target.closest("[data-sauce]");
+      const tp = e.target.closest("[data-topping]");
+      const sz = e.target.closest("[data-size]");
       const add = e.target.closest("#b3add");
       if (k){ if (B.kind !== k.dataset.kind){ B.kind = k.dataset.kind; B.scoops = []; renderBuild(); } return; }
       if (b){ B.base = b.dataset.base; renderBuild(); return; }
@@ -1519,6 +1595,13 @@ function renderBuild(){
         else { toast("Three scoops is the most that fits"); return; }
         renderBuild(); return;
       }
+      if (sa){ B.sauce = (B.sauce === sa.dataset.sauce) ? "" : sa.dataset.sauce; renderBuild(); return; }
+      if (tp){
+        const n = tp.dataset.topping, i = B.toppings.indexOf(n);
+        if (i >= 0) B.toppings.splice(i, 1); else B.toppings.push(n);
+        renderBuild(); return;
+      }
+      if (sz){ B.size = sz.dataset.size; renderBuild(); return; }
       if (add) addCustomToCart();
     };
   }
@@ -1638,7 +1721,17 @@ function b3fit(){
   const THREE = window.THREE;
   const box = new THREE.Box3();
   let any = false;
-  b3.group.children.forEach(c => { if (c.userData.skipFit) return; box.expandByObject(c); any = true; });
+  const expand = (o) => {
+    if (!o.visible) return;
+    if (o.isMesh && o.geometry){
+      o.updateWorldMatrix(true, false);
+      const g2 = o.geometry; if (!g2.boundingBox) g2.computeBoundingBox();
+      const bb = g2.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      box.union(bb); any = true;
+    }
+    (o.children || []).forEach(expand);
+  };
+  b3.group.children.forEach(c => { if (c.userData.skipFit) return; expand(c); });
   if (!any) return;
   const center = box.getCenter(new THREE.Vector3());
   const corners = [];
@@ -2101,10 +2194,12 @@ function b3MountSundae(THREE, holder, mat){
       o.material = o.material.clone();
       const m = o.material, mn = m.name || "";
       if (/Glass/i.test(n)){
-        m.transmission = 1; m.transparent = false; m.thickness = 0.55; m.ior = 1.5;
-        m.roughness = 0.06; m.metalness = 0; m.envMapIntensity = 1.35;
-        if (m.attenuationColor) m.attenuationColor.set(0xe8f2ff);
-        if (m.attenuationDistance !== undefined) m.attenuationDistance = 2.4;
+        m.transmission = 1; m.transparent = false; m.thickness = 0.22; m.ior = 1.5;
+        m.roughness = 0.02; m.metalness = 0; m.envMapIntensity = 1.9;
+        m.clearcoat = 1; m.clearcoatRoughness = 0.02;
+        if (m.attenuationColor) m.attenuationColor.set(0xf2fbff);
+        if (m.attenuationDistance !== undefined) m.attenuationDistance = 6.0;
+        if (m.color) m.color.set(0xffffff);
         m.side = THREE.DoubleSide; m.depthWrite = false;
       } else if (/Filling/i.test(n)){
         /* shares the glass material in the file: give it its own creamy, opaque one */
@@ -2135,25 +2230,23 @@ function b3MountSundae(THREE, holder, mat){
     s.position.x -= (box2.min.x + box2.max.x) / 2;
     s.position.z -= (box2.min.z + box2.max.z) / 2;
 
-    /* procedural sprinkles on the cream: one InstancedMesh, one draw call */
-    const sc = new THREE.InstancedMesh(
-      new THREE.CapsuleGeometry(0.022, 0.075, 3, 6),
-      new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.55, clearcoat: 0.3 }), 64);
-    const cols = [0xff6b8a, 0x4fc3f7, 0xffd54f, 0x9ccc65, 0xffffff, 0xb388ff];
-    const dummy = new THREE.Object3D();
-    const cbox = new THREE.Box3().setFromObject(s);
-    const cy = cbox.max.y - (cbox.max.y - cbox.min.y) * 0.30;
-    for (let i = 0; i < 64; i++){
-      const a = Math.random() * Math.PI * 2, r = 0.10 + Math.random() * 0.30;
-      dummy.position.set(Math.cos(a) * r, cy + (Math.random() - 0.4) * 0.22, Math.sin(a) * r);
-      dummy.rotation.set(Math.random() * 3.1, Math.random() * 3.1, Math.random() * 3.1);
-      dummy.updateMatrix();
-      sc.setMatrixAt(i, dummy.matrix);
-      sc.setColorAt(i, new THREE.Color(cols[i % cols.length]));
+    /* the chosen sauce recolours the model's own sauce, the chosen flavour tints the scoop */
+    if (B.sauce){
+      const sc = SAUCES.find(x => x[0] === B.sauce);
+      s.traverse(o => { if (o.isMesh && /Sauce/i.test(o.name || "") && sc){ o.material.color.set(sc[1]); } });
     }
-    sc.castShadow = true; sc.receiveShadow = true;
-    s.add(sc);
-
+    if (B.size === "Half") s.scale.multiplyScalar(0.80);
+    /* extra scoops: the model has one, so 2nd and 3rd are built in code on the cream */
+    B.scoops.slice(1).forEach((n, i) => {
+      const f = SCOOPS.find(x => x[0] === n); if (!f) return;
+      const bb = new THREE.Box3().setFromObject(s);
+      const extra = new THREE.Mesh(b3scoopGeo(THREE, 7.2 + i * 2.9), b3scoopMat(THREE, f[2]));
+      const rr = Math.max(0.16, (bb.max.x - bb.min.x) * 0.26);
+      extra.scale.setScalar(0.5);
+      extra.position.set((i ? -1 : 1) * rr, bb.max.y - 0.06, (i ? 0.10 : -0.06));
+      extra.castShadow = true; extra.receiveShadow = true;
+      s.add(extra);
+    });
     holder.add(s);
     b3fit();
     if (b3.renderer) b3.renderer.render(b3.scene, b3.cam);
@@ -2208,6 +2301,50 @@ function b3build(){
        not a round tube. Half-width breathes along the run so it looks poured. */
     /* sauce: removed from the render on purpose. A toy tube read worse than nothing;
        the sauce option still exists in the customiser and will drive a proper build later. */
+
+    /* base flavour tints the waffle's own photo surface */
+    const BASE_TINT = { "Cream Waffle":0xffffff, "Hazelnut Waffle":0xf0cf9c, "Biscoff Waffle":0xd9a25f,
+                        "Nutella Waffle":0xa8734a, "Pistachio Waffle":0xd9e8b4 };
+    const tint = BASE_TINT[B.base] || 0xffffff;
+    if (tint !== 0xffffff) waffle.traverse(o => { if (o.isMesh && o.material && o.material.map) o.material.color.set(tint); });
+
+    /* sauce: a thin glossy pool over the top face, not a tube */
+    if (B.sauce){
+      const sc = SAUCES.find(x => x[0] === B.sauce) || SAUCES[0];
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(1.02, 48),
+        new THREE.MeshPhysicalMaterial({ color:sc[1], roughness:0.14, metalness:0, clearcoat:1,
+          clearcoatRoughness:0.05, envMapIntensity:1.5, transparent:true, opacity:0.94,
+          polygonOffset:true, polygonOffsetFactor:-2 }));
+      pool.rotation.x = -Math.PI/2;
+      pool.scale.set(1, 0.78, 1);
+      pool.position.set(0, topY + 0.012, 0.10);
+      g.add(pool);
+    }
+
+    /* toppings: one InstancedMesh of little bits scattered over the top face */
+    if (B.toppings.length){
+      const per = 7, count = B.toppings.length * per;
+      const im = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.030, 0.075, 3, 6),
+        new THREE.MeshPhysicalMaterial({ color:0xffffff, roughness:0.6, clearcoat:0.25 }), count);
+      const dm = new THREE.Object3D(); let n2 = 0;
+      B.toppings.forEach((name, ti) => {
+        const warm = /choc|brownie|biscoff|stick/i.test(name) ? 0x6b4230
+                   : /nut/i.test(name) ? 0xc99a5e
+                   : /cherry|straw/i.test(name) ? 0xc2314a
+                   : /cream/i.test(name) ? 0xfdf6e6
+                   : /honey/i.test(name) ? 0xd9a02a
+                   : 0xf6f0e2;
+        for (let i = 0; i < per; i++){
+          const a = (i / per) * Math.PI * 2 + ti, r = 0.22 + 0.62 * ((i * 7 + ti * 3) % 5) / 5;
+          dm.position.set(Math.cos(a) * r, topY + 0.03, Math.sin(a) * r * 0.8 + 0.10);
+          dm.rotation.set(i * 0.9, a, ti * 1.3);
+          dm.updateMatrix(); im.setMatrixAt(n2, dm.matrix);
+          im.setColorAt(n2, new THREE.Color(warm)); n2++;
+        }
+      });
+      im.castShadow = true; g.add(im);
+    }
+    if (B.size === "Half") waffle.scale.setScalar(0.74);
 
     const spot = [[0, 0.84, 0], [-0.76, 0.79, 0.44], [0.76, 0.79, -0.44]];
     B.scoops.forEach((n, i) => {
