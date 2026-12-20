@@ -438,7 +438,7 @@ const store = {
 /* the demo's own Supabase project and publishable key (safe to show: it is public by design) */
 const SB_DEFAULT = { url: "", key: "" };
 /* the QR that sits on the counter. Filled with this demo's own link. */
-const QR_SRC = "";
+const QR_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXIAAAFyAQMAAADS6sNKAAAABlBMVEUSJj////8NDg4eAAACC0lEQVR42u1bSY7DMAwTxg/ok/L1PMkPMOBJtDrtqacZGvShSBOdQlAiJUXmV+cUxjOe8f8pvouf47qhF3Vvni+/d512xf/Id4fxfxt/Y9kMa8P3mCMe3FdHPLA44guJr5JTDkW6K2uHFGuvBze7iS88vg6jYxmYE999+CtyUdeqrpVjvSK+W9TfyM8lsgx91l9ofFM/90rIjx/qZ2R86wRXNSurfv7wU3yfoPVX/e+tmq3+OrTliS1JE1/Q+tu9l7EwuZTWfUV9hZyfzfAmvqmfA/3mOZv4QuKrqTm4Gkpak/RZEoz4gutnNcFJ4uBvOiXWX1x8TTxJm29DBkvcxm76I1h8HWQFNLSy6asFfeZnYP5awV31syHtjQ/6I3B9VSa4+2iw0rWlZvYnUfEdkZpTOs+Q02Gc6H+x628NjA7zQmMdLZxC/wuMb/Sq5vQmh3Uq7afmC8QXNz9//I2epW9pCf0RMn/jJNLZn2T/eQt8zfVawS3+trWJRf+Lzl8zvMt+zmN+xPk+sr6qXsbM+e/S5PB1O+KL2d+IrlXIqNTUsZOVO5V8n4j+N6ibXlfarKlCLFay/kLXX29tVC5+jaSzsP6C19/nrmTqq+VLJOK7Ab41NVpH+z19FN8nOr6vsc5/vfU8uL+xQf19tjbSLnH+u4l+rg9S0imd4ks67F/h+19+/854xkPF/wLec3/dt1uJ8AAAAABJRU5ErkJggg==";
 
 function sbConfig(){
   const u = String(store.get("mg_sb_url") || SB_DEFAULT.url || "").trim().replace(/\/+$/,"");
