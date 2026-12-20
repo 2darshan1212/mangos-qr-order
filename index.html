@@ -1889,14 +1889,21 @@ function b3t(key, opt){
 }
 /* ice cream: one real close-up photo of creamy ice cream, tinted per flavour */
 function b3scoopMat(THREE, hex){
+  const base = new THREE.Color(hex);
   const m = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.18), roughness: 0.95, metalness: 0,
-    clearcoat: 0.12, clearcoatRoughness: 0.65, envMapIntensity: 0.4
+    color: base.clone().lerp(new THREE.Color(0xffffff), 0.10),
+    roughness: 0.62, metalness: 0,
+    clearcoat: 0.18, clearcoatRoughness: 0.45, envMapIntensity: 0.55,
+    sheen: 0.55, sheenRoughness: 0.72,
+    sheenColor: base.clone().lerp(new THREE.Color(0xfff3e2), 0.55)
   });
-  const c = b3t("scoop-c", {srgb:true, rep:2.6});
+  /* creamy warmth at the edges without faking a glow */
+  m.emissive = base.clone().lerp(new THREE.Color(0xffe9cf), 0.7);
+  m.emissiveIntensity = 0.05;
+  const c = b3t("scoop-c", {srgb:true, rep:1.6});
   if (c) m.map = c;
-  const n = b3t("scoop-n", {rep:2.6}); if (n){ m.normalMap = n; m.normalScale = new THREE.Vector2(1.15, 1.15); }
-  const r = b3t("scoop-r", {rep:2.6}); if (r) m.roughnessMap = r;
+  const n = b3t("scoop-n", {rep:1.6}); if (n){ m.normalMap = n; m.normalScale = new THREE.Vector2(0.22, 0.22); }
+  const r = b3t("scoop-r", {rep:1.6}); if (r) m.roughnessMap = r;
   return m;
 }
 
@@ -2151,22 +2158,25 @@ function b3scoopGeo(THREE, seed){
   const k = "s" + seed;
   if (b3scoopCache[k]) return b3scoopCache[k];
   const R = 0.52;
-  const g = new THREE.SphereGeometry(R, 52, 40);
+  const g = new THREE.SphereGeometry(R, 64, 48);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
-  const flat = 0.26;
+  const baseFlat = -0.30;
   for (let i = 0; i < p.count; i++){
     v.fromBufferAttribute(p, i);
     const a = Math.atan2(v.z, v.x);
-    const big = Math.sin(v.x * 7.9 + seed) * Math.sin(v.y * 6.7 + seed * 1.7) * Math.sin(v.z * 8.6 + seed * 0.6);
-    const fine = Math.sin(v.x * 26 + seed * 3.1) * Math.sin(v.z * 29 - seed) * Math.sin(v.y * 23);
-    const torn = Math.sin(a * 13 + seed * 2.1) * 0.5 + Math.sin(a * 21 - seed) * 0.3;
-    v.multiplyScalar(1 + big * 0.095 + fine * 0.030 + torn * 0.024);
-    v.y *= 0.94;
-    if (v.y > flat){
-      const over = v.y - flat;
-      v.y = flat + over * 0.35;
-      v.x *= 1 + over * 0.12; v.z *= 1 + over * 0.12;
+    /* soft, low-frequency swell only: a scoop is mostly smooth */
+    const swell = Math.sin(v.x * 2.6 + seed) * Math.sin(v.y * 2.1 + seed * 0.7) * Math.sin(v.z * 2.4 + seed * 0.3);
+    /* three or four broad grooves, curving around the ball the way a scoop
+       tool leaves them. Sharp in profile, wide in spacing. */
+    const phase = a * 1.0 + v.y * 3.4 + seed;
+    const groove = Math.pow(Math.max(0, Math.sin(phase * 3.0)), 5);
+    v.multiplyScalar(1 + swell * 0.030 - groove * 0.055);
+    /* flatten the base so the scoop sits into the waffle or the glass */
+    if (v.y < baseFlat){
+      const under = baseFlat - v.y;
+      v.y = baseFlat;
+      v.x *= 1 + under * 0.10; v.z *= 1 + under * 0.10;
     }
     p.setXYZ(i, v.x, v.y, v.z);
   }
@@ -2293,7 +2303,7 @@ function b3MountSundae(THREE, holder, mat){
       const extra = new THREE.Mesh(b3scoopGeo(THREE, 7.2 + i * 2.9), b3scoopMat(THREE, f[2]));
       const eb = new THREE.Box3().setFromObject(extra);
       const es = Math.max(eb.max.x - eb.min.x, eb.max.y - eb.min.y, 0.001);
-      extra.scale.setScalar((H * 0.25) / es);
+      extra.scale.setScalar((H * 0.175) / es);
       const side = i === 0 ? 1 : -1;
       extra.position.set(mid.x + side * H * 0.13, bb.min.y + H * 0.76, mid.z + H * 0.09);
       extra.castShadow = true; extra.receiveShadow = true;
@@ -2364,14 +2374,31 @@ function b3build(){
     if (B.sauce){
       const sc = SAUCES.find(x => x[0] === B.sauce) || SAUCES[0];
       const hs = (B.size === "Half") ? 0.74 : 1;
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(0.80 * hs, 48),
+      /* an irregular outline, not a perfect disc, with a few drips over the edge */
+      const shp = new THREE.Shape();
+      const NS = 72, R0 = 0.80 * hs;
+      for (let i = 0; i <= NS; i++){
+        const a = (i / NS) * Math.PI * 2;
+        const rr = R0 * (1 + 0.11 * Math.sin(a * 3 + 1.1) + 0.06 * Math.sin(a * 7 + 2.3) + 0.04 * Math.sin(a * 11 + 0.4));
+        const px = Math.cos(a) * rr, py = Math.sin(a) * rr * 0.74;
+        if (i === 0) shp.moveTo(px, py); else shp.lineTo(px, py);
+      }
+      const pool = new THREE.Mesh(new THREE.ShapeGeometry(shp, 12),
         new THREE.MeshPhysicalMaterial({ color:sc[1], roughness:0.14, metalness:0, clearcoat:1,
           clearcoatRoughness:0.05, envMapIntensity:1.5, transparent:true, opacity:0.94,
           polygonOffset:true, polygonOffsetFactor:-2 }));
-      pool.rotation.x = -Math.PI/2;
-      pool.scale.set(1.05, 0.72, 1);
+      pool.scale.set(1.05, 1, 1);
+      pool.rotation.x = -Math.PI / 2;
       pool.position.set(0, topY + 0.014, 0.16 * hs);
       g.add(pool);
+      /* drips over the front edge */
+      const dripMat = pool.material;
+      [[-0.34, 0.60, 0.13], [0.10, 0.66, 0.16], [0.42, 0.52, 0.11]].forEach(d => {
+        const dr = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), dripMat);
+        dr.scale.set(d[2] * hs, d[2] * 1.9 * hs, d[2] * hs);
+        dr.position.set(d[0] * hs, topY + 0.014 - d[2] * 1.5 * hs, d[1] * hs);
+        g.add(dr);
+      });
     }
 
     /* toppings: little bits scattered over the top face, each with its own
@@ -2380,8 +2407,10 @@ function b3build(){
       const per = 6;
       const tg = new THREE.Group();
       B.toppings.forEach((name, ti) => {
-        const col = /choc|brownie|biscoff|stick/i.test(name) ? 0x5b3524
-                  : /nut/i.test(name) ? 0xc9975a
+        const sprinkleCols = [0xe8453c, 0xf2c53d, 0x3fa34d, 0x2f6fd0, 0xe86ba8, 0xf07f2a];
+        const isSprinkle = /sprinkle/i.test(name);
+        const baseCol = /choc|brownie|biscoff|stick/i.test(name) ? 0x3d2317
+                  : /nut/i.test(name) ? 0xc08a4e
                   : /cherry|straw/i.test(name) ? 0xc2314a
                   : /cream/i.test(name) ? 0xfdf6e6
                   : /honey/i.test(name) ? 0xd9a02a
@@ -2389,8 +2418,9 @@ function b3build(){
         for (let i = 0; i < per; i++){
           const a = (i / per) * Math.PI * 2 + ti * 0.9;
           const r = 0.20 + 0.55 * ((i * 7 + ti * 3) % 5) / 5;
-          const bit = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.085, 4, 8),
-            new THREE.MeshPhysicalMaterial({ color:col, roughness:0.55, clearcoat:0.3, envMapIntensity:0.7 }));
+          const col = isSprinkle ? sprinkleCols[(i + ti * 2) % sprinkleCols.length] : baseCol;
+          const bit = new THREE.Mesh(new THREE.CapsuleGeometry(0.030, 0.070, 4, 8),
+            new THREE.MeshPhysicalMaterial({ color:col, roughness:0.45, clearcoat:0.45, envMapIntensity:0.8 }));
           bit.position.set(Math.cos(a) * r, topY + 0.035, Math.sin(a) * r * 0.78 + 0.12);
           bit.rotation.set(i * 0.9, a, ti * 1.3);
           bit.castShadow = true;
