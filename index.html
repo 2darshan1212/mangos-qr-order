@@ -270,6 +270,13 @@
   nav .cnt.pulse{animation:pop .34s ease}
   #sheet.on{transform:translateY(0) scale(1);animation:sheetIn .26s cubic-bezier(.2,.9,.3,1)}
   @keyframes sheetIn{from{transform:translateY(26px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
+
+  .iline{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:13.5px;color:#12263f}
+  .iline .ipr{font-variant-numeric:tabular-nums;font-weight:800;color:#12263f}
+  .idet{font-size:11.5px;color:#6b7c8f;font-weight:600;padding-left:2px;line-height:1.5}
+  .citem .iline{font-size:13px}
+
+  .b3base{position:absolute;left:12px;top:10px;font-size:11px;font-weight:800;color:#7a6a48;background:rgba(255,255,255,.72);padding:5px 9px;border-radius:999px;backdrop-filter:blur(4px)}
 </style>
 </head>
 <body>
@@ -715,8 +722,14 @@ function renderCart(){
   CART.forEach((l, i) => {
     const p = linePrice(l);
     const sub = [l.opt, (l.prefs||[]).join(", ")].filter(Boolean).join(" &middot; ");
+    let detail = '';
+    if (l.custom){
+      detail += '<div class="idet">Base: ' + esc(l.custom.base) + ' &middot; ' + money0(l.custom.basePrice) + '</div>';
+      (l.custom.scoops || []).forEach(s2 => { detail += '<div class="idet">+ ' + esc(s2[0]) + ' scoop &middot; ' + money0(s2[1]) + '</div>'; });
+    }
     html += '<div class="citem"><div class="nm">' + esc(l.name) +
       (sub ? '<span class="op">' + esc(l.opt || "") + (l.opt && l.prefs.length ? " &middot; " : "") + esc((l.prefs||[]).join(", ")) + '</span>' : '') +
+      detail +
       '<div class="qty"><button data-dec="' + i + '">&#8722;</button><b>' + l.qty + '</b><button data-inc="' + i + '">+</button></div></div>' +
       '<div class="pr">' + money0(p * l.qty) + '</div></div>';
   });
@@ -763,7 +776,7 @@ async function placeOrder(){
   const noteEl = $("ordNote");
   const note = noteEl ? noteEl.value.trim().slice(0,120) : "";
   const b = bill(CART.map(l => ({price:linePrice(l), qty:l.qty})));
-  const items = CART.map(l => ({ name:l.name, qty:l.qty, price:linePrice(l), opt:l.opt || null, prefs:l.prefs || [] }));
+  const items = CART.map(l => ({ name:l.name, qty:l.qty, price:linePrice(l), opt:l.opt || null, prefs:l.prefs || [], custom:l.custom || null }));
 
   /* demo mode: saved in this browser, no network, no pretending */
   if (isDemo()){
@@ -835,9 +848,7 @@ function renderOrder(){
   }
   html += '<div class="cartwrap">';
   o.items.forEach(i => {
-    const sub = [i.opt, (i.prefs||[]).join(", ")].filter(Boolean).join(" \u00b7 ");
-    html += '<div class="citem"><div class="nm">' + esc(i.name) + (sub ? '<span class="op">' + esc(sub) + '</span>' : '') + '</div>' +
-      '<div class="pr">' + i.qty + ' \u00d7 ' + money0(i.price) + '</div></div>';
+    html += '<div class="citem">' + itemLineHTML(i) + '</div>';
   });
   html += '<div class="bill"><div class="bh">Bill</div>' + billHTML(b) + '</div>';
   if (o.note) html += '<p class="hint">Note for the counter: ' + esc(o.note) + '</p>';
@@ -888,13 +899,29 @@ let ownerTimer = null;
 function startOwnerPoll(){ stopOwnerPoll(); ownerTimer = setInterval(() => { if (VIEW === "owner") loadOwner(); }, 6000); }
 function stopOwnerPoll(){ if (ownerTimer){ clearInterval(ownerTimer); ownerTimer = null; } }
 
+
+/* one order line, with the build detail spelled out so the counter can make it without asking */
+function itemLineHTML(i, opts){
+  const o = opts || {};
+  let out = '<div class="iline">' + (o.qty === false ? '' : i.qty + ' \u00d7 ') + esc(i.name) +
+    '<span class="ipr">' + money0((i.price || 0) * (i.qty || 1)) + '</span></div>';
+  if (i.custom){
+    out += '<div class="idet">Base: ' + esc(i.custom.base) + ' &middot; ' + money0(i.custom.basePrice) + '</div>';
+    (i.custom.scoops || []).forEach(s => { out += '<div class="idet">+ ' + esc(s[0]) + ' scoop &middot; ' + money0(s[1]) + '</div>'; });
+  } else {
+    const sub = [i.opt, (i.prefs || []).join(", ")].filter(Boolean).join(" \u00b7 ");
+    if (sub) out += '<div class="idet">' + esc(sub) + '</div>';
+  }
+  if (i.note) out += '<div class="idet">Note: ' + esc(i.note) + '</div>';
+  return out;
+}
+
 function ownerCards(rows){
   if (!rows.length) return '<div class="empty">No orders yet.<br>Open this page on a phone, go to the menu and place one.</div>';
   return rows.map(o => {
     const when = new Date(o.created_at);
     const hh = String(when.getHours()).padStart(2,"0") + ":" + String(when.getMinutes()).padStart(2,"0");
-    const items = (o.items || []).map(i => i.qty + " \u00d7 " + esc(i.name) +
-      ((i.opt || (i.prefs && i.prefs.length)) ? " <span class=\"op\">" + esc([i.opt, (i.prefs||[]).join(", ")].filter(Boolean).join(" \u00b7 ")) + "</span>" : "")).join("<br>");
+    const items = (o.items || []).map(i => itemLineHTML(i)).join("");
     const st = o.status || "new";
     const stTxt = st === "ready" ? "Ready" : st === "collected" ? "Collected" : "New";
     const act = st === "new"
@@ -1243,7 +1270,7 @@ function renderBuild(){
     '<div class="b3top"><b>Build your own ' + (B.kind === "waffle" ? "waffle" : "waffle sundae") + '</b>' +
       '<span class="b3switch"><button data-kind="waffle" class="' + (B.kind==="waffle"?"on":"") + '">Waffle</button>' +
       '<button data-kind="sundae" class="' + (B.kind==="sundae"?"on":"") + '">Sundae</button></span></div>' +
-    '<div class="b3stage"><canvas id="b3canvas"></canvas><div class="b3hint">Drag to spin</div></div>' +
+    '<div class="b3stage"><canvas id="b3canvas"></canvas><div class="b3base">' + esc(B.base) + ' &middot; ' + money0((itemByName(B.base)||{p:0}).p) + '</div><div class="b3hint">Drag to spin &middot; tap a scoop to remove it</div></div>' +
     '<div class="b3panel">' +
       '<div class="optlabel">Base</div><div class="pills">' +
         bases.map(n => { const it = itemByName(n); return '<button class="pill' + (n===B.base?" on":"") + '" data-base="' + esc(n) + '">' + esc(n.replace(" Waffle Sundae","").replace(" Waffle","")) + ' &middot; ' + (it ? money0(it.p) : "?") + '</button>'; }).join("") +
@@ -1266,8 +1293,13 @@ function renderBuild(){
   });
   $("b3add").onclick = () => {
     const it = itemByName(B.base); if (!it) return;
-    const opt = [B.base].concat(B.scoops).join(" + ");
-    CART.push({ key:"custom-" + Date.now(), id:"custom", name:"Build your own " + (B.kind === "waffle" ? "waffle" : "sundae"), p:buildPrice(), opt:opt, prefs:[], qty:1 });
+    const scoops = B.scoops.map(n => { const f = SCOOPS.find(x => x[0] === n); return [n, f ? f[1] : 0]; });
+    CART.push({
+      key:"custom-" + Date.now(), id:"custom",
+      name:"Build your own " + (B.kind === "waffle" ? "waffle" : "waffle sundae"),
+      p:buildPrice(), prefs:[], qty:1,
+      custom:{ kind:B.kind, base:B.base, basePrice:it.p, scoops:scoops }
+    });
     saveCart(); paintCartCount();
     toast("Added to cart");
     show("cart");
@@ -1291,17 +1323,26 @@ function b3mount(){
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    cam.position.set(0, 3.4, 7.6); cam.lookAt(0, 0.9, 0);
+    cam.position.set(0, 3.0, 6.9); cam.lookAt(0, 1.05, 0);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8a8, 0.95));
     const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(4, 8, 6); scene.add(key);
     const rim = new THREE.DirectionalLight(0xffe0b0, 0.4); rim.position.set(-5, 3, -4); scene.add(rim);
     const group = new THREE.Group(); scene.add(group);
-    b3 = {renderer:renderer, scene:scene, cam:cam, group:group, drag:false, lx:0, ly:0, ry:0.4, rx:0.16, pops:[]};
-    cv.addEventListener("pointerdown", e => { b3.drag = true; b3.lx = e.clientX; b3.ly = e.clientY; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener("pointerup", e => { b3.drag = false; try{ cv.releasePointerCapture(e.pointerId); }catch(err){} });
+    b3 = {renderer:renderer, scene:scene, cam:cam, group:group, drag:false, lx:0, ly:0, ry:0.4, rx:0.16, pops:[], scoopMeshes:[], vel:0, moved:0};
+    b3.ray = new THREE.Raycaster();
+    cv.addEventListener("pointerdown", e => { b3.drag = true; b3.moved = 0; b3.lx = e.clientX; b3.ly = e.clientY; b3.vel = 0; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointerup", e => {
+      const wasDrag = b3.moved;
+      b3.drag = false;
+      try{ cv.releasePointerCapture(e.pointerId); }catch(err){}
+      if (wasDrag < 6) b3tap(e);
+    });
     cv.addEventListener("pointermove", e => {
       if (!b3.drag) return;
-      b3.ry += (e.clientX - b3.lx) * 0.012;
+      const dx = e.clientX - b3.lx;
+      b3.moved += Math.abs(dx) + Math.abs(e.clientY - b3.ly);
+      b3.vel = dx * 0.012;
+      b3.ry += b3.vel;
       b3.rx = Math.max(-0.35, Math.min(0.85, b3.rx + (e.clientY - b3.ly) * 0.006));
       b3.lx = e.clientX; b3.ly = e.clientY;
     });
@@ -1309,6 +1350,19 @@ function b3mount(){
   b3resize();
   b3build();
   if (!b3raf) b3loop();
+}
+
+function b3tap(e){
+  if (!b3 || !b3.ray || !b3.scoopMeshes.length) return;
+  const cv = $("b3canvas"); if (!cv) return;
+  const r = cv.getBoundingClientRect();
+  const pt = new (window.THREE.Vector2)(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  b3.ray.setFromCamera(pt, b3.cam);
+  const hits = b3.ray.intersectObjects(b3.scoopMeshes, false);
+  if (!hits.length) return;
+  const name = hits[0].object.userData.scoop;
+  const i = B.scoops.lastIndexOf(name);
+  if (i >= 0){ B.scoops.splice(i, 1); renderBuild(); toast(name + " scoop removed"); }
 }
 
 function b3resize(){
@@ -1323,7 +1377,7 @@ function b3clear(){
   if (!b3) return;
   const g = b3.group;
   while (g.children.length){ const c = g.children.pop(); g.remove(c); if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); }
-  b3.pops = [];
+  b3.pops = []; b3.scoopMeshes = [];
 }
 
 function b3build(){
@@ -1334,47 +1388,60 @@ function b3build(){
   const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:0.55, metalness:0.05}, o || {}));
 
   /* shadow pad */
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(2.5, 40), new THREE.MeshBasicMaterial({color:0x1a2b40, transparent:true, opacity:0.10}));
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(2.1, 40), new THREE.MeshBasicMaterial({color:0x1a2b40, transparent:true, opacity:0.055}));
   pad.rotation.x = -Math.PI/2; pad.position.y = -0.02; g.add(pad);
 
   if (B.kind === "waffle"){
     /* plate */
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.2, 0.14, 44), mat(0xf3f1ec, {roughness:0.35}));
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.15, 0.14, 44), mat(0xf6f4ef, {roughness:0.3}));
     plate.position.y = 0.02; g.add(plate);
-    /* 3x3 waffle grid of little boxes */
-    const box = new THREE.BoxGeometry(0.66, 0.34, 0.66);
-    const wm = mat(0xd8a04a, {roughness:0.7});
+    /* waffle: a 3x3 grid of little boxes, so the squares read from any angle */
+    const box = new THREE.BoxGeometry(0.78, 0.36, 0.78);
+    const wm = mat(0xc98f3e, {roughness:0.8});
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){
       const m = new THREE.Mesh(box, wm);
-      m.position.set(i * 0.74, 0.28, j * 0.74);
-      m.rotation.y = (i + j) * 0.012;
+      m.position.set(i * 0.86, 0.31, j * 0.86);
       g.add(m);
     }
-    /* a drizzle ring */
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.055, 8, 40), mat(0x4a2c18, {roughness:0.4}));
-    ring.rotation.x = Math.PI/2; ring.position.y = 0.47; g.add(ring);
+    /* chocolate pooled in the gaps */
+    const syrupMat = mat(0x4a2c18, {roughness:0.3});
+    [[0.43,0.43],[-0.43,0.43],[0.43,-0.43],[-0.43,-0.43],[0,0]].forEach(pt => {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), syrupMat);
+      d.position.set(pt[0], 0.5, pt[1]); d.scale.y = 0.5; g.add(d);
+    });
+    /* scoops sit on top, spread out so they read as separate scoops */
+    const spot = [[0, 1.06, 0], [-0.82, 0.9, 0.42], [0.82, 0.9, -0.42]];
     B.scoops.forEach((n, i) => {
       const f = SCOOPS.find(x => x[0] === n); if (!f) return;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.56, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.42}));
-      s.position.set((i - 1) * 0.34, 0.92 + i * 0.5, (i % 2 ? 0.2 : -0.16));
-      g.add(s); b3.pops.push({o:s, t:0});
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.56, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.4}));
+      const p3 = spot[Math.min(i, 2)];
+      s.position.set(p3[0], p3[1], p3[2]);
+      s.userData.scoop = n;
+      g.add(s); b3.pops.push({o:s, t:0}); b3.scoopMeshes.push(s);
     });
   } else {
     /* sundae glass */
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.72, 1.7, 32, 1, true),
-      new THREE.MeshStandardMaterial({color:0xdfeaf2, transparent:true, opacity:0.45, roughness:0.15, metalness:0.0, side:THREE.DoubleSide}));
-    glass.position.y = 1.05; g.add(glass);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.5, 16), mat(0xdfeaf2, {transparent:true, opacity:0.55}));
-    stem.position.y = 0.25; g.add(stem);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 28), mat(0xeef4f8, {transparent:true, opacity:0.6}));
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.66, 1.5, 32, 1, true),
+      new THREE.MeshStandardMaterial({color:0xeaf2f8, transparent:true, opacity:0.18, roughness:0.1, metalness:0, side:THREE.DoubleSide}));
+    glass.position.y = 1.0; g.add(glass);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.045, 10, 36), mat(0xeaf2f8, {transparent:true, opacity:0.5}));
+    rim.rotation.x = Math.PI/2; rim.position.y = 1.75; g.add(rim);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.45, 16), mat(0xeaf2f8, {transparent:true, opacity:0.45}));
+    stem.position.y = 0.22; g.add(stem);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.66, 0.12, 28), mat(0xeef4f8, {transparent:true, opacity:0.5}));
     foot.position.y = 0.06; g.add(foot);
-    const base = new THREE.Mesh(new THREE.SphereGeometry(0.86, 26, 18), mat(0xf0d9a8, {roughness:0.5}));
-    base.position.y = 0.62; g.add(base);
+    /* the ice cream inside the glass */
+    const base = new THREE.Mesh(new THREE.SphereGeometry(0.82, 26, 18), mat(0xf2ddb0, {roughness:0.5}));
+    base.position.y = 0.75; g.add(base);
+    /* scoops stack above the rim */
+    const spot = [[0, 1.98, 0], [-0.86, 1.6, 0.36], [0.86, 1.6, -0.36]];
     B.scoops.forEach((n, i) => {
       const f = SCOOPS.find(x => x[0] === n); if (!f) return;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.42}));
-      s.position.set(i === 1 ? 0.24 : i === 2 ? -0.26 : 0, 1.18 + i * 0.62, i === 1 ? -0.18 : 0.12);
-      g.add(s); b3.pops.push({o:s, t:0});
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.55, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.4}));
+      const p3 = spot[Math.min(i, 2)];
+      s.position.set(p3[0], p3[1], p3[2]);
+      s.userData.scoop = n;
+      g.add(s); b3.pops.push({o:s, t:0}); b3.scoopMeshes.push(s);
     });
   }
   g.rotation.set(b3.rx, b3.ry, 0);
@@ -1385,7 +1452,10 @@ function b3loop(){
   b3raf = requestAnimationFrame(b3loop);
   if (!b3) return;
   const g = b3.group;
-  if (!b3.drag) b3.ry += 0.0035;
+  if (!b3.drag){
+    if (Math.abs(b3.vel || 0) > 0.0008){ b3.ry += b3.vel; b3.vel *= 0.94; }
+    else b3.ry += 0.0035;
+  }
   g.rotation.y += (b3.ry - g.rotation.y) * 0.12;
   g.rotation.x += (b3.rx - g.rotation.x) * 0.12;
   b3.pops.forEach(p => {
