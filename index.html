@@ -283,7 +283,9 @@
   .b3base{position:absolute;left:12px;top:10px;font-size:11px;font-weight:800;color:#7a6a48;background:rgba(255,255,255,.72);padding:5px 9px;border-radius:999px;backdrop-filter:blur(4px)}
 
   .row .tile{width:46px;height:46px;flex:0 0 auto;border-radius:13px;overflow:hidden;box-shadow:0 1px 0 #efe6d4}
+  .row .tile{position:relative}
   .row .tile svg{width:100%;height:100%;display:block}
+  .row .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .row .tile img,.catart img{width:100%;height:100%;object-fit:cover;display:block}
   .sheetph{width:100%;height:180px;object-fit:cover;object-position:center 42%;border-radius:14px;display:block;margin:0 0 12px}
   .photonote{font-size:11.5px;line-height:1.5;color:#7d8a99;text-transform:none;letter-spacing:0;font-weight:500;margin:14px 0 2px}
@@ -498,6 +500,51 @@ const ITEMPHOTO = {
 function photoTag(key, cls){
   if (!key) return "";
   return '<img class="' + (cls||"") + '" src="photos/' + key + '.jpg" alt="" width="480" height="480" loading="lazy" decoding="async">';
+}
+
+
+/* ---------------------------------------------------------------
+   One picture per item. Unsplash, Unsplash License, sample images -
+   not Mango's own. Each card falls back to its drawn art if the file
+   is missing or fails to load, so a card is never blank.
+   --------------------------------------------------------------- */
+const PHOTO_LIB = {
+  sundaes: ["sundae","sundae-wafer","sundae-cherry","brownie","sundae-marsh","sundae-sprinkles","brownie2"],
+  egyptian: ["kunafa","scoop-pistachio","brownie2","sundae-wafer"],
+  waffles: ["waffleice","waffle","waffle-choc","waffle-berry","waffle-plain"],
+  bites: ["burger","fries","fries2"],
+  choc: ["chocshake","shake-choc2","ice-cookie","brownie2"],
+  coffee: ["icedcoffee","coffee-ice2"],
+  shakes: ["shakeglass","shakeberry","shake-choc2","scoop-cup","ice-cookie"],
+  juice: ["juice","juice-orange","juice-lemon","juice-watermelon","juice-mango"],
+  boba: ["boba","boba-jelly","boba-jars"],
+  icshake: ["icshake","scoop-cup","shake-choc2","scoop-gelato"],
+  scoops: ["scoops","scoop-gelato","scoop-pistachio","scoop-green","scoop-cup"]
+};
+/* a subject match beats the rotation: same picture only where the food is the same kind */
+function photoOverride(catId, name){
+  const n = name.toLowerCase();
+  if (n.indexOf("burger") >= 0) return "burger";
+  if (n.indexOf("fries") >= 0) return n.indexOf("cheese") >= 0 ? "fries2" : "fries";
+  if (n.indexOf("watermelon") >= 0) return "juice-watermelon";
+  if (n.indexOf("mosambi") >= 0 || n.indexOf("orange") >= 0) return "juice-orange";
+  if (n.indexOf("lime") >= 0) return "juice-lemon";
+  if (n.indexOf("pistachio") >= 0) return "scoop-pistachio";
+  if (n.indexOf("kulfi") >= 0) return "scoop-cup";
+  if (n.indexOf("strawberry") >= 0 || n.indexOf("berry") >= 0) return "shakeberry";
+  if (n.indexOf("brownie") >= 0) return "brownie";
+  if (n.indexOf("kunafa") >= 0) return "kunafa";
+  if (catId === "juice" && n.indexOf("mango") >= 0) return "juice-mango";
+  if (catId === "boba" && n.indexOf("mango") >= 0) return "boba-jelly";
+  if (catId === "sundaes" && n.indexOf("mango") >= 0) return "sundae-marsh";
+  return null;
+}
+function itemPhotoKey(catId, name, index){
+  const over = photoOverride(catId, name);
+  if (over) return over;
+  const list = PHOTO_LIB[catId] || [];
+  if (!list.length) return null;
+  return list[index % list.length];
 }
 
 /* flattened catalogue, ids like sundaes-b1-3 */
@@ -727,6 +774,12 @@ function artSVG(name, catId){
     '<circle cx="46" cy="10" r="9" fill="#fff0d0"/>' + ART[k] + flavourDots(name) + '</svg>';
 }
 
+function photoTile(catId, name, index){
+  const k = itemPhotoKey(catId, name, index);
+  if (!k) return "";
+  return '<img src="photos/lib/' + k + '.jpg" alt="" width="320" height="320" loading="lazy" decoding="async" onerror="this.parentNode.removeChild(this)">';
+}
+
 function renderMenu(){
   renderChips();
   const cat = MENU.find(c => c.id === activeCat) || MENU[0];
@@ -742,7 +795,7 @@ function renderMenu(){
       const hasOpts = !!it[2];
       const from = hasOpts ? it[2][0][1] : it[1];
       html += '<div class="row" data-item="' + id + '">' +
-        '<div class="tile">' + artSVG(it[0], cat.id) + '</div>' +
+        '<div class="tile">' + artSVG(it[0], cat.id) + photoTile(cat.id, it[0], i) + '</div>' +
         '<div class="nm">' + esc(it[0]) + (hasOpts ? '<span class="ds">' + it[2].map(o=>esc(o[0])).join(" / ") + '</span>' : '') + '</div>' +
         '<div class="pr">' + (hasOpts ? "from " : "") + money0(from) + '</div>' +
         '<button class="add" data-add="' + id + '" aria-label="Add">+</button></div>';
