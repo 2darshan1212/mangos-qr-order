@@ -299,6 +299,14 @@
   .catbanner img{width:100%;height:100%;object-fit:cover;object-position:center 45%;display:block}
   .catbanner .cbcap{position:absolute;left:10px;bottom:8px;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)}
   .catart svg{width:100%;height:100%;display:block}
+
+/* shop-set prices: one row per option, label left, amount right */
+.shoprow{display:flex;align-items:center;gap:10px;margin:0 0 9px}
+.shoprow span{flex:1 1 auto;font-size:14px;color:#3a2a1a;line-height:1.25}
+.shoprow span i{font-style:normal;font-size:10.5px;color:#9a8a76;text-transform:uppercase;letter-spacing:.05em;margin-left:4px}
+.shoprow input{flex:0 0 116px;width:116px;padding:8px 10px;border:1px solid #e2d3bd;border-radius:10px;font-size:12.5px;background:#fff;color:#3a2a1a}
+.shoprow input::placeholder{color:#b6a48d}
+#shopPrices .sub{text-transform:none;letter-spacing:0;font-size:12.5px;line-height:1.45;color:#6d5c48}
 </style>
 </head>
 <body>
@@ -1609,6 +1617,25 @@ function renderBuild(){
   b3mount();
 }
 
+/* Test hook: set the customiser state in one call so a check can open the page
+   already customised and take a single frame. Every click rebuilds the scene,
+   which is slow on software GL, so clicks are not how this gets checked. */
+window.mgSetBuild = function(patch, skipRender){
+  Object.assign(B, patch || {});
+  const el = document.getElementById("v-build");
+  const shown = el && el.offsetParent !== null;
+  if (!skipRender && shown) renderBuild();
+  return JSON.parse(JSON.stringify(B));
+};
+window.mgGetBuild = function(){ return JSON.parse(JSON.stringify(B)); };
+window.mgSetShopPrice = setShopPrice;
+window.mgInfo = function(){
+  if (!b3) return {noB3:true};
+  const out = [];
+  b3.group.traverse(o => { if (o.isMesh && !o.isInstancedMesh) out.push((o.name||o.type) + ':' + (o.position.x.toFixed(2)) + ',' + (o.position.y.toFixed(2)) + ',' + (o.position.z.toFixed(2))); });
+  return { kids: b3.group.children.length, meshes: out.slice(0, 40) };
+};
+
 function b3mount(){
   const host = $("b3stagehost");
   if (!host) return;
@@ -1750,6 +1777,23 @@ function b3fit(){
   let lo = 0.5, hi = 40;
   for (let i = 0; i < 34; i++){ const mid = (lo + hi) / 2; if (fitsAt(mid)) hi = mid; else lo = mid; }
   fitsAt(hi);
+}
+
+/* Bounding box over visible meshes only. The sundae model carries a pile of
+   hidden cylinders that still count in Box3.setFromObject, which threw off the
+   extra-scoop placement. */
+function b3visBox(root){
+  const THREE = window.THREE;
+  const out = new THREE.Box3(); const tmp = new THREE.Box3(); let any = false;
+  root.updateWorldMatrix(true, true);
+  root.traverse(o => {
+    if (!o.isMesh || o.visible === false || !o.geometry) return;
+    let p = o.parent; while (p && p !== root){ if (p.visible === false) return; p = p.parent; }
+    o.geometry.computeBoundingBox();
+    tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    out.union(tmp); any = true;
+  });
+  return any ? out : new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
 }
 
 function b3clear(){
@@ -2237,15 +2281,23 @@ function b3MountSundae(THREE, holder, mat){
     }
     if (B.size === "Half") s.scale.multiplyScalar(0.80);
     /* extra scoops: the model has one, so 2nd and 3rd are built in code on the cream */
+    /* Extra scoops: the model carries one, so the 2nd and 3rd are built here.
+       They sit on the cream ring at the front, spaced apart so they read as
+       separate scoops rather than one lump, and sized from the model's height
+       so they scale with it. */
     B.scoops.slice(1).forEach((n, i) => {
       const f = SCOOPS.find(x => x[0] === n); if (!f) return;
-      const bb = new THREE.Box3().setFromObject(s);
+      const bb = b3visBox(s);
+      const H = bb.max.y - bb.min.y;
+      const mid = bb.getCenter(new THREE.Vector3());
       const extra = new THREE.Mesh(b3scoopGeo(THREE, 7.2 + i * 2.9), b3scoopMat(THREE, f[2]));
-      const rr = Math.max(0.16, (bb.max.x - bb.min.x) * 0.26);
-      extra.scale.setScalar(0.5);
-      extra.position.set((i ? -1 : 1) * rr, bb.max.y - 0.06, (i ? 0.10 : -0.06));
+      const eb = new THREE.Box3().setFromObject(extra);
+      const es = Math.max(eb.max.x - eb.min.x, eb.max.y - eb.min.y, 0.001);
+      extra.scale.setScalar((H * 0.25) / es);
+      const side = i === 0 ? 1 : -1;
+      extra.position.set(mid.x + side * H * 0.13, bb.min.y + H * 0.76, mid.z + H * 0.09);
       extra.castShadow = true; extra.receiveShadow = true;
-      s.add(extra);
+      holder.add(extra);
     });
     holder.add(s);
     b3fit();
@@ -2303,46 +2355,49 @@ function b3build(){
        the sauce option still exists in the customiser and will drive a proper build later. */
 
     /* base flavour tints the waffle's own photo surface */
-    const BASE_TINT = { "Cream Waffle":0xffffff, "Hazelnut Waffle":0xf0cf9c, "Biscoff Waffle":0xd9a25f,
-                        "Nutella Waffle":0xa8734a, "Pistachio Waffle":0xd9e8b4 };
+    const BASE_TINT = { "Cream Waffle":0xffffff, "Hazelnut Waffle":0xfaf0dd, "Biscoff Waffle":0xf6e6c6,
+                        "Nutella Waffle":0xd8bb9c, "Pistachio Waffle":0xe8f2d4 };
     const tint = BASE_TINT[B.base] || 0xffffff;
     if (tint !== 0xffffff) waffle.traverse(o => { if (o.isMesh && o.material && o.material.map) o.material.color.set(tint); });
 
     /* sauce: a thin glossy pool over the top face, not a tube */
     if (B.sauce){
       const sc = SAUCES.find(x => x[0] === B.sauce) || SAUCES[0];
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(1.02, 48),
+      const hs = (B.size === "Half") ? 0.74 : 1;
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(0.80 * hs, 48),
         new THREE.MeshPhysicalMaterial({ color:sc[1], roughness:0.14, metalness:0, clearcoat:1,
           clearcoatRoughness:0.05, envMapIntensity:1.5, transparent:true, opacity:0.94,
           polygonOffset:true, polygonOffsetFactor:-2 }));
       pool.rotation.x = -Math.PI/2;
-      pool.scale.set(1, 0.78, 1);
-      pool.position.set(0, topY + 0.012, 0.10);
+      pool.scale.set(1.05, 0.72, 1);
+      pool.position.set(0, topY + 0.014, 0.16 * hs);
       g.add(pool);
     }
 
-    /* toppings: one InstancedMesh of little bits scattered over the top face */
+    /* toppings: little bits scattered over the top face, each with its own
+       colour so a chocolate chip and a sprinkle never read the same */
     if (B.toppings.length){
-      const per = 7, count = B.toppings.length * per;
-      const im = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.030, 0.075, 3, 6),
-        new THREE.MeshPhysicalMaterial({ color:0xffffff, roughness:0.6, clearcoat:0.25 }), count);
-      const dm = new THREE.Object3D(); let n2 = 0;
+      const per = 6;
+      const tg = new THREE.Group();
       B.toppings.forEach((name, ti) => {
-        const warm = /choc|brownie|biscoff|stick/i.test(name) ? 0x6b4230
-                   : /nut/i.test(name) ? 0xc99a5e
-                   : /cherry|straw/i.test(name) ? 0xc2314a
-                   : /cream/i.test(name) ? 0xfdf6e6
-                   : /honey/i.test(name) ? 0xd9a02a
-                   : 0xf6f0e2;
+        const col = /choc|brownie|biscoff|stick/i.test(name) ? 0x5b3524
+                  : /nut/i.test(name) ? 0xc9975a
+                  : /cherry|straw/i.test(name) ? 0xc2314a
+                  : /cream/i.test(name) ? 0xfdf6e6
+                  : /honey/i.test(name) ? 0xd9a02a
+                  : 0xf3efe4;
         for (let i = 0; i < per; i++){
-          const a = (i / per) * Math.PI * 2 + ti, r = 0.22 + 0.62 * ((i * 7 + ti * 3) % 5) / 5;
-          dm.position.set(Math.cos(a) * r, topY + 0.03, Math.sin(a) * r * 0.8 + 0.10);
-          dm.rotation.set(i * 0.9, a, ti * 1.3);
-          dm.updateMatrix(); im.setMatrixAt(n2, dm.matrix);
-          im.setColorAt(n2, new THREE.Color(warm)); n2++;
+          const a = (i / per) * Math.PI * 2 + ti * 0.9;
+          const r = 0.20 + 0.55 * ((i * 7 + ti * 3) % 5) / 5;
+          const bit = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.085, 4, 8),
+            new THREE.MeshPhysicalMaterial({ color:col, roughness:0.55, clearcoat:0.3, envMapIntensity:0.7 }));
+          bit.position.set(Math.cos(a) * r, topY + 0.035, Math.sin(a) * r * 0.78 + 0.12);
+          bit.rotation.set(i * 0.9, a, ti * 1.3);
+          bit.castShadow = true;
+          tg.add(bit);
         }
       });
-      im.castShadow = true; g.add(im);
+      g.add(tg);
     }
     if (B.size === "Half") waffle.scale.setScalar(0.74);
 
