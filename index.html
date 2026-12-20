@@ -382,7 +382,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-window.THREE = Object.assign({}, THREE, { RoundedBoxGeometry: RoundedBoxGeometry, RoomEnvironment: RoomEnvironment });
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+window.THREE = Object.assign({}, THREE, { RoundedBoxGeometry: RoundedBoxGeometry, RoomEnvironment: RoomEnvironment, GLTFLoader: GLTFLoader });
 </script>
 <script>
 /* ---------------------------------------------------------------
@@ -1192,7 +1193,7 @@ function openSettings(){
     '<p class="photonote">Item photos are sample images (Unsplash License), not Mango\'s own - they get replaced with the shop\'s own photos when they sign up. The 3D food uses sample textures (Pexels License).</p>' +
     '<div class="fld" style="margin-top:14px"><label>Model credits</label>' +
       '<p class="sub">3D models used under CC BY 4.0 are credited here. Artist names go in as each model is added.</p>' +
-      '<p class="sub" id="modelCredits">No third-party 3D models in this build yet. Food is built in code from sample textures.</p></div>' +
+      '<p class="sub" id="modelCredits">Ice Cream Sundae by Discover, licensed CC BY 4.0. Source: sketchfab.com/3d-models/ice-cream-sundae-7fcd555c03de4411a83aa5685fac1b5b. Licence: creativecommons.org/licenses/by/4.0/. Modified: scene props removed, decimated, textures resized and repacked. Waffle and scoops are built in code from sample textures (Pexels License).</p></div>' +
     '<button class="btn ghost" id="resetBtn">Reset this demo (clears keys, cart and order on this device)</button>',
     '<button class="btn" id="saveSet">Save</button>' +
     '<button class="btn mango" id="testKey" style="margin-top:8px">Save &amp; test the Groq key</button>' +
@@ -2072,6 +2073,100 @@ function b3scoopTex(THREE, hex){
   return tex;
 }
 
+/* ---- the sundae model ---------------------------------------------------- */
+let b3sundaePromise = null;
+function b3sundaeProto(THREE){
+  if (!b3sundaePromise){
+    b3sundaePromise = new Promise((res, rej) => {
+      if (!THREE.GLTFLoader) return rej(new Error("GLTFLoader missing"));
+      new THREE.GLTFLoader().load("ice-cream-sundae-50k.glb",
+        gl => res(gl.scene), undefined, e => rej(e));
+    });
+    b3sundaePromise.catch(() => { b3sundaePromise = null; });
+  }
+  return b3sundaePromise;
+}
+
+function b3MountSundae(THREE, holder, mat){
+  b3sundaeProto(THREE).then(proto => {
+    if (!b3 || !holder.parent) return;
+    const s = proto.clone(true);
+    let sprinkled = 0;
+    s.traverse(o => {
+      if (!o.isMesh) return;
+      const n = o.name || "";
+      /* the artist left all 274 sprinkle nodes on the glass material, which is 274 draw
+         calls on a phone. Drop them; the cream gets procedural sprinkles instead. */
+      if (n.indexOf("pCylinder") === 0){ o.visible = false; sprinkled++; return; }
+      o.material = o.material.clone();
+      const m = o.material, mn = m.name || "";
+      if (/Glass/i.test(n)){
+        m.transmission = 1; m.transparent = false; m.thickness = 0.55; m.ior = 1.5;
+        m.roughness = 0.06; m.metalness = 0; m.envMapIntensity = 1.35;
+        if (m.attenuationColor) m.attenuationColor.set(0xe8f2ff);
+        if (m.attenuationDistance !== undefined) m.attenuationDistance = 2.4;
+        m.side = THREE.DoubleSide; m.depthWrite = false;
+      } else if (/Filling/i.test(n)){
+        /* shares the glass material in the file: give it its own creamy, opaque one */
+        m.transmission = 0; m.transparent = false; m.opacity = 1;
+        m.color.set(0xf6e7cf); m.roughness = 0.62; m.metalness = 0; m.envMapIntensity = 0.5;
+        m.depthWrite = true;
+      } else if (/Sauce/i.test(n)){
+        m.color.set(0x3f1d12); m.roughness = 0.18; m.metalness = 0;
+        m.clearcoat = 1; m.clearcoatRoughness = 0.05; m.envMapIntensity = 1.4;
+      } else if (/Scoop/i.test(n)){
+        const f = B.scoops.length ? SCOOPS.find(x => x[0] === B.scoops[0]) : null;
+        if (f) m.color.set(f[2]);
+        m.roughness = 0.92; m.envMapIntensity = 0.45;
+      } else if (/WhipCream|Piroulline|Cherry/i.test(n) || mn === "Toppings_Mat"){
+        m.roughness = Math.max(0.6, m.roughness || 0.8);
+      }
+      o.castShadow = true; o.receiveShadow = true;
+    });
+
+    /* size it to the same world scale as the waffle and sit it on the table */
+    const box = new THREE.Box3().setFromObject(s);
+    const size = box.getSize(new THREE.Vector3());
+    const target = 3.5;
+    const k = target / Math.max(size.x, size.y, size.z);
+    s.scale.setScalar(k);
+    const box2 = new THREE.Box3().setFromObject(s);
+    s.position.y -= box2.min.y;
+    s.position.x -= (box2.min.x + box2.max.x) / 2;
+    s.position.z -= (box2.min.z + box2.max.z) / 2;
+
+    /* procedural sprinkles on the cream: one InstancedMesh, one draw call */
+    const sc = new THREE.InstancedMesh(
+      new THREE.CapsuleGeometry(0.022, 0.075, 3, 6),
+      new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.55, clearcoat: 0.3 }), 64);
+    const cols = [0xff6b8a, 0x4fc3f7, 0xffd54f, 0x9ccc65, 0xffffff, 0xb388ff];
+    const dummy = new THREE.Object3D();
+    const cbox = new THREE.Box3().setFromObject(s);
+    const cy = cbox.max.y - (cbox.max.y - cbox.min.y) * 0.30;
+    for (let i = 0; i < 64; i++){
+      const a = Math.random() * Math.PI * 2, r = 0.10 + Math.random() * 0.30;
+      dummy.position.set(Math.cos(a) * r, cy + (Math.random() - 0.4) * 0.22, Math.sin(a) * r);
+      dummy.rotation.set(Math.random() * 3.1, Math.random() * 3.1, Math.random() * 3.1);
+      dummy.updateMatrix();
+      sc.setMatrixAt(i, dummy.matrix);
+      sc.setColorAt(i, new THREE.Color(cols[i % cols.length]));
+    }
+    sc.castShadow = true; sc.receiveShadow = true;
+    s.add(sc);
+
+    holder.add(s);
+    b3fit();
+    if (b3.renderer) b3.renderer.render(b3.scene, b3.cam);
+  }).catch(e => {
+    if (!b3) return;
+    const err = document.createElement("div");
+    err.className = "b3loaderr";
+    err.textContent = "The sundae model did not load. Check the connection and reopen this tab.";
+    const host = document.getElementById("b3stagehost");
+    if (host && !host.querySelector(".b3loaderr")) host.appendChild(err);
+  });
+}
+
 function b3build(){
   if (!b3 || !window.THREE) return;
   const THREE = window.THREE;
@@ -2126,45 +2221,11 @@ function b3build(){
       g.add(s); b3.pops.push({o:s, t:0}); b3.scoopMeshes.push(s);
     });
   } else {
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color:0xf1f8fd, metalness:0, roughness:0.04, transparent:true, opacity:0.22,
-      envMapIntensity:2.4, clearcoat:1, clearcoatRoughness:0.02, side:THREE.DoubleSide,
-      depthWrite:false
-    });
-    const edgeMat = new THREE.MeshPhysicalMaterial({
-      color:0xffffff, metalness:0, roughness:0.02, transparent:true, opacity:0.55,
-      envMapIntensity:2.6, clearcoat:1, clearcoatRoughness:0.01, depthWrite:false
-    });
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 0.68, 2.0, 56, 1, true), glassMat);
-    glass.position.y = 1.2; g.add(glass);
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.985, 0.645, 1.99, 56, 1, true), glassMat);
-    inner.position.y = 1.2; g.add(inner);
-    const glassBottom = new THREE.Mesh(new THREE.CircleGeometry(0.68, 44), glassMat);
-    glassBottom.rotation.x = -Math.PI/2; glassBottom.position.y = 0.21; g.add(glassBottom);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.055, 14, 56), edgeMat);
-    rim.rotation.x = Math.PI/2; rim.position.y = 2.2; g.add(rim);
-    const footEdge = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.035, 12, 44), edgeMat);
-    footEdge.rotation.x = Math.PI/2; footEdge.position.y = 0.10; g.add(footEdge);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.5, 24), glassMat);
-    stem.position.y = 0.25; g.add(stem);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.68, 0.12, 44), glassMat);
-    foot.position.y = 0.06; g.add(foot);
-    /* the waffle piece sitting on the floor of the glass */
-    const wf = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.54, 0.30, 40), mat(0xffffff, {
-      map:b3t("waffle-top-c", {srgb:true}) || b3waffleTex(THREE), normalMap:b3t("waffle-top-n", {}), roughness:0.9, clearcoat:0.14
-    }));
-    wf.position.y = 0.37; wf.castShadow = true; wf.receiveShadow = true; g.add(wf);
-    const spot = [[0, 0.96, 0], [-0.30, 1.32, 0.24], [0.30, 1.32, -0.24]];
-    B.scoops.forEach((n, i) => {
-      const f = SCOOPS.find(x => x[0] === n); if (!f) return;
-      const s = new THREE.Mesh(b3scoopGeo(THREE, 4.1 + i * 3.3), b3scoopMat(THREE, f[2]));
-      const p3 = spot[Math.min(i, 2)];
-      s.position.set(p3[0], p3[1], p3[2]);
-      s.rotation.y = i * 1.4;
-      s.castShadow = true; s.receiveShadow = true;
-      s.userData.scoop = n;
-      g.add(s); b3.pops.push({o:s, t:0}); b3.scoopMeshes.push(s);
-    });
+    /* sundae: the real CC BY 4.0 model ("Ice Cream Sundae" by Discover), tuned, not rebuilt.
+       Loaded lazily the first time the sundae tab is opened, then reused from cache. */
+    const holder = new THREE.Group();
+    g.add(holder);
+    b3MountSundae(THREE, holder, mat);
   }
   g.rotation.set(b3.rx, b3.ry, 0);
   b3.pops.forEach(p => { p.o.scale.set(0.01, 0.01, 0.01); });
