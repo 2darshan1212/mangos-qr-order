@@ -1639,7 +1639,7 @@ function b3fit(){
   const center = box.getCenter(new THREE.Vector3());
   const corners = [];
   for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
-  const dir = new THREE.Vector3(0, 0.42, 1).normalize();
+  const dir = new THREE.Vector3(0, 0.52, 1).normalize();
   const cam = b3.cam;
   const v = new THREE.Vector3();
   const fitsAt = d => {
@@ -1647,7 +1647,7 @@ function b3fit(){
     cam.lookAt(center);
     cam.updateMatrixWorld(true);
     cam.updateProjectionMatrix();
-    for (const c of corners){ v.copy(c).project(cam); if (Math.abs(v.x) > 0.70 || Math.abs(v.y) > 0.70) return false; }
+    for (const c of corners){ v.copy(c).project(cam); if (Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.92) return false; }
     return true;
   };
   let lo = 0.5, hi = 40;
@@ -2072,10 +2072,10 @@ function b3build(){
   pad.rotation.x = -Math.PI/2; pad.position.y = -0.035; pad.userData.skipFit = true; pad.receiveShadow = true; g.add(pad);
 
   if (B.kind === "waffle"){
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.44, 0.12, 64),
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.46, 1.33, 0.12, 64),
       mat(0xf2e4cd, {roughness:0.34, clearcoat:0.55, clearcoatRoughness:0.28, envMapIntensity:0.5}));
     plate.position.y = 0.01; plate.receiveShadow = true; g.add(plate);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.035, 10, 72),
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.033, 10, 72),
       mat(0xf6ead8, {roughness:0.28, clearcoat:0.6, clearcoatRoughness:0.25}));
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.07; rim.receiveShadow = true; g.add(rim);
     const waffle = b3waffleMesh(THREE, mat(0xffffff, {}));
