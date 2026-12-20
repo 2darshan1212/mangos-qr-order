@@ -285,11 +285,14 @@
   .row .tile{width:46px;height:46px;flex:0 0 auto;border-radius:13px;overflow:hidden;box-shadow:0 1px 0 #efe6d4}
   .row .tile svg{width:100%;height:100%;display:block}
   .row .tile img,.catart img{width:100%;height:100%;object-fit:cover;display:block}
-  .sheetph{width:100%;height:170px;object-fit:cover;border-radius:14px;display:block;margin:0 0 12px}
+  .sheetph{width:100%;height:180px;object-fit:cover;object-position:center 42%;border-radius:14px;display:block;margin:0 0 12px}
   .photonote{font-size:11.5px;line-height:1.5;color:#7d8a99;text-transform:none;letter-spacing:0;font-weight:500;margin:14px 0 2px}
   .cathead{align-items:center}
   .cathead>div:first-child{display:flex;flex-direction:column;gap:2px}
   .catart{width:58px;height:58px;flex:0 0 auto;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(20,38,63,.07)}
+  .catbanner{margin:0 10px 10px;height:126px;border-radius:16px;overflow:hidden;position:relative;box-shadow:0 2px 10px rgba(20,38,63,.08)}
+  .catbanner img{width:100%;height:100%;object-fit:cover;object-position:center 45%;display:block}
+  .catbanner .cbcap{position:absolute;left:10px;bottom:8px;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)}
   .catart svg{width:100%;height:100%;display:block}
 </style>
 </head>
@@ -495,11 +498,6 @@ const ITEMPHOTO = {
 function photoTag(key, cls){
   if (!key) return "";
   return '<img class="' + (cls||"") + '" src="photos/' + key + '.jpg" alt="" width="480" height="480" loading="lazy" decoding="async">';
-}
-function tileHTML(itemId, name, catId){
-  const k = ITEMPHOTO[itemId];
-  if (k) return photoTag(k);
-  return artSVG(name, catId);
 }
 
 /* flattened catalogue, ids like sundaes-b1-3 */
@@ -733,8 +731,10 @@ function renderMenu(){
   renderChips();
   const cat = MENU.find(c => c.id === activeCat) || MENU[0];
   let html = '<div class="cathead"><div><h3>' + esc(cat.name) + '</h3>' +
-    '<span>' + cat.groups.reduce((n,g)=>n+g.items.length,0) + ' items</span></div>' +
-    '<div class="catart">' + (CATPHOTO[cat.id] ? photoTag(CATPHOTO[cat.id]) : artSVG("", cat.id)) + '</div></div>';
+    '<span>' + cat.groups.reduce((n,g)=>n+g.items.length,0) + ' items</span></div></div>' +
+    (CATPHOTO[cat.id]
+      ? '<div class="catbanner"><img src="photos/banner-' + cat.id + '.jpg" alt="" width="900" height="346" loading="lazy" decoding="async"></div>'
+      : '');
   cat.groups.forEach((g, gi) => {
     html += '<div class="sub">' + esc(g.name) + '</div><div class="list">';
     g.items.forEach((it, i) => {
@@ -742,7 +742,7 @@ function renderMenu(){
       const hasOpts = !!it[2];
       const from = hasOpts ? it[2][0][1] : it[1];
       html += '<div class="row" data-item="' + id + '">' +
-        '<div class="tile">' + tileHTML(id, it[0], cat.id) + '</div>' +
+        '<div class="tile">' + artSVG(it[0], cat.id) + '</div>' +
         '<div class="nm">' + esc(it[0]) + (hasOpts ? '<span class="ds">' + it[2].map(o=>esc(o[0])).join(" / ") + '</span>' : '') + '</div>' +
         '<div class="pr">' + (hasOpts ? "from " : "") + money0(from) + '</div>' +
         '<button class="add" data-add="' + id + '" aria-label="Add">+</button></div>';
@@ -777,7 +777,8 @@ function openItem(id){
   const it = ITEMS[id];
   sheetState = { id:id, opt: it.opts ? 0 : null, prefs: [], qty: 1 };
   const prefs = it.prefs ? FREE_PREF[it.prefs] : [];
-  let body = ITEMPHOTO[id] ? '<img class="sheetph" src="photos/' + ITEMPHOTO[id] + '.jpg" alt="" width="480" height="480" decoding="async">' : "";
+  const itemCat = id.split("-")[0];
+  let body = ITEMPHOTO[id] ? '<img class="sheetph" src="photos/banner-' + itemCat + '.jpg" alt="" width="900" height="346" decoding="async">' : "";
   if (it.opts){
     body += '<div class="optlabel">Choose one</div><div class="pills">' +
       it.opts.map((o,i) => '<button class="pill' + (i===0?" on":"") + '" data-opt="' + i + '">' + esc(o[0]) + ' &middot; ' + money0(o[1]) + '</button>').join("") + '</div>';
