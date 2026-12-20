@@ -1190,6 +1190,9 @@ function openSettings(){
       '<input id="setSbKey" placeholder="sb_publishable_..." value="' + esc(cfg ? cfg.key : "") + '">' +
       '<p class="sub">This key is public by design. Because the owner screen has to read orders with it, anyone who has this key can read the order list, and change a status. That is fine for a demo, not for a live shop.</p></div>' +
     '<p class="photonote">Item photos are sample images (Unsplash License), not Mango\'s own - they get replaced with the shop\'s own photos when they sign up. The 3D food uses sample textures (Pexels License).</p>' +
+    '<div class="fld" style="margin-top:14px"><label>Model credits</label>' +
+      '<p class="sub">3D models used under CC BY 4.0 are credited here. Artist names go in as each model is added.</p>' +
+      '<p class="sub" id="modelCredits">No third-party 3D models in this build yet. Food is built in code from sample textures.</p></div>' +
     '<button class="btn ghost" id="resetBtn">Reset this demo (clears keys, cart and order on this device)</button>',
     '<button class="btn" id="saveSet">Save</button>' +
     '<button class="btn mango" id="testKey" style="margin-top:8px">Save &amp; test the Groq key</button>' +
