@@ -240,6 +240,36 @@
   nav .ic svg{width:20px;height:20px;display:block}
   .aibtn .aic svg{width:15px;height:15px;display:block}
   .aibtn .aic{display:flex;color:var(--mango-dk)}
+
+  #v-build{background:#fff8ec}
+  .b3top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 6px;font-size:14px}
+  .b3switch{display:flex;background:#eee6d6;border-radius:999px;padding:3px}
+  .b3switch button{border:0;background:transparent;font:inherit;font-size:12px;font-weight:800;color:#6b5a3a;padding:6px 12px;border-radius:999px}
+  .b3switch button.on{background:#12263f;color:#fff}
+  .b3stage{position:relative;height:270px;margin:0 10px;border-radius:18px;overflow:hidden;
+           background:radial-gradient(120% 90% at 50% 12%, #fffdf6 0%, #fdeecd 55%, #f9dfae 100%)}
+  .b3stage canvas{width:100%;height:100%;display:block;touch-action:none}
+  .b3hint{position:absolute;right:10px;bottom:8px;font-size:10.5px;font-weight:700;color:#9a8a68;letter-spacing:.4px}
+  .b3nothree{position:absolute;inset:auto 14px 14px;font-size:11.5px;color:#7a5a20;background:#fff6df;padding:8px 10px;border-radius:10px}
+  .b3panel{padding:12px 14px 18px}
+  .b3cap{font-weight:700;color:#9a8a68;font-size:10px;letter-spacing:.3px;text-transform:none}
+  .b3foot{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .b3price{flex:1;display:flex;flex-direction:column;font-size:11.5px;color:#6b7c8f;line-height:1.35}
+  .b3price b{font-size:20px;color:#12263f;font-variant-numeric:tabular-nums}
+  .b3foot .btn{width:auto;flex:0 0 auto;padding:13px 18px;margin:0}
+
+  @keyframes riseIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.45)}100%{transform:scale(1)}}
+  #menuBody .row{animation:riseIn .3s cubic-bezier(.2,.8,.3,1) both}
+  #menuBody .row:nth-child(2){animation-delay:.03s}#menuBody .row:nth-child(3){animation-delay:.06s}
+  #menuBody .row:nth-child(4){animation-delay:.09s}#menuBody .row:nth-child(5){animation-delay:.12s}
+  #menuBody .row:nth-child(6){animation-delay:.15s}#menuBody .row:nth-child(7){animation-delay:.18s}
+  .citem{animation:riseIn .26s ease both}
+  .citem:nth-child(2){animation-delay:.04s}.citem:nth-child(3){animation-delay:.08s}.citem:nth-child(4){animation-delay:.12s}
+  .cartwrap .bill,.cartwrap .paybox,.cartwrap .btn{animation:riseIn .32s ease both;animation-delay:.1s}
+  nav .cnt.pulse{animation:pop .34s ease}
+  #sheet.on{transform:translateY(0) scale(1);animation:sheetIn .26s cubic-bezier(.2,.9,.3,1)}
+  @keyframes sheetIn{from{transform:translateY(26px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -281,6 +311,7 @@
         <h2>Scan the QR at the counter</h2>
         <p>No queue, no shouting your order twice. Pick what you want, pay at the counter, get a token number and wait for your number to be called.</p>
         <button class="btn mango" id="startBtn">Open the menu</button>
+        <button class="btn ghost" id="buildBtn" style="margin-top:9px">Build your own in 3D</button>
         <button class="linkish" id="showQrBtn">Show the counter QR</button>
       </div>
     </section>
@@ -297,6 +328,7 @@
 
     <section class="view" id="v-cart"></section>
     <section class="view" id="v-order"></section>
+    <section class="view" id="v-build"></section>
     <section class="view" id="v-owner"></section>
   </main>
 
@@ -317,6 +349,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script>
 /* ---------------------------------------------------------------
    MENU - copied item by item off MANGO'S boards, 14 Dec 2026.
@@ -537,7 +570,7 @@ let VIEW = "scan";
 function show(v){
   VIEW = v;
   closeSheet();
-  ["scan","menu","cart","order","owner"].forEach(x => {
+  ["scan","menu","cart","order","build","owner"].forEach(x => {
     const el = $("v-" + x); if (el) el.classList.toggle("on", x === v);
   });
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
@@ -547,6 +580,7 @@ function show(v){
   if (v === "cart") renderCart();
   if (v === "order") renderOrder();
   if (v === "owner") { renderOwner(); startOwnerPoll(); } else { stopOwnerPoll(); }
+  if (v === "build") { renderBuild(); } else { b3stop(); }
   $("main").scrollTop = 0;
 }
 
@@ -656,17 +690,18 @@ function paintCartCount(){
 }
 function linePrice(l){
   const it = ITEMS[l.id];
-  if (!it) return 0;
+  if (!it) return l.p || 0;
   if (l.opt && it.opts){ const o = it.opts.find(x => x[0] === l.opt); if (o) return o[1]; }
   return it.p;
 }
+function pulseCart(){ const c = $("cartCnt"); if (c){ c.classList.remove("pulse"); void c.offsetWidth; c.classList.add("pulse"); } }
 function addToCart(id, opt, prefs, qty){
   const it = ITEMS[id];
   const key = id + "|" + (opt || "");
   const ex = CART.find(l => l.key === key);
   if (ex){ ex.qty = Math.min(20, ex.qty + qty); ex.prefs = prefs && prefs.length ? prefs : ex.prefs; }
   else CART.push({ key:key, id:id, name:it.n, opt:opt || null, prefs:prefs || [], qty:qty });
-  saveCart();
+  saveCart(); pulseCart();
 }
 function renderCart(){
   const el = $("v-cart");
@@ -1172,6 +1207,194 @@ function openQR(){
 }
 
 /* ================= boot ================= */
+/* ================= 3D build your own ================= */
+/* Every price here comes off the boards: the base waffles/sundaes, and the per-scoop prices
+   from the "Scoops (per scoop)" and Kulfi groups. Nothing is invented. */
+const SCOOPS = [
+  ["Malai Kulfi",39,"#f6e9c9"], ["Pista Kulfi",39,"#dbe8b6"],
+  ["Vanilla",49,"#f8eed6"], ["Strawberry",49,"#f6b9c2"], ["Mango",59,"#f6c454"],
+  ["Chocolate",59,"#6b4230"], ["Butterscotch",59,"#dfae6b"], ["Black Currant",59,"#6a4a7a"],
+  ["Pistachio",59,"#bfd8a0"], ["Fig n Honey",69,"#c9a15a"], ["Kesar Pista",69,"#e6d489"]
+];
+const BUILD_BASES = {
+  waffle: ["Cream Waffle","Hazelnut Waffle","Biscoff Waffle","Nutella Waffle","Pistachio Waffle"],
+  sundae: ["Cream Waffle Sundae","Oreo Waffle Sundae","Caramel Waffle Sundae","Hazelnut Waffle Sundae","Biscoff Waffle Sundae","Nutella Waffle Sundae"]
+};
+const B = { kind:"waffle", base:"", scoops:[] };
+let b3 = null, b3raf = 0;
+
+function itemByName(n){
+  for (const k in ITEMS) if (ITEMS[k].n === n) return ITEMS[k];
+  return null;
+}
+function buildPrice(){
+  const it = itemByName(B.base);
+  let t = it ? it.p : 0;
+  B.scoops.forEach(s => { const f = SCOOPS.find(x => x[0] === s); if (f) t += f[1]; });
+  return t;
+}
+
+function renderBuild(){
+  const el = $("v-build");
+  const bases = BUILD_BASES[B.kind];
+  if (!B.base || bases.indexOf(B.base) < 0) B.base = bases[0];
+  const total = buildPrice();
+  el.innerHTML =
+    '<div class="b3top"><b>Build your own ' + (B.kind === "waffle" ? "waffle" : "waffle sundae") + '</b>' +
+      '<span class="b3switch"><button data-kind="waffle" class="' + (B.kind==="waffle"?"on":"") + '">Waffle</button>' +
+      '<button data-kind="sundae" class="' + (B.kind==="sundae"?"on":"") + '">Sundae</button></span></div>' +
+    '<div class="b3stage"><canvas id="b3canvas"></canvas><div class="b3hint">Drag to spin</div></div>' +
+    '<div class="b3panel">' +
+      '<div class="optlabel">Base</div><div class="pills">' +
+        bases.map(n => { const it = itemByName(n); return '<button class="pill' + (n===B.base?" on":"") + '" data-base="' + esc(n) + '">' + esc(n.replace(" Waffle Sundae","").replace(" Waffle","")) + ' &middot; ' + (it ? money0(it.p) : "?") + '</button>'; }).join("") +
+      '</div>' +
+      '<div class="optlabel">Add a scoop <span class="b3cap">' + B.scoops.length + '/3 &middot; real per-scoop prices</span></div><div class="pills">' +
+        SCOOPS.map(s => '<button class="pill' + (B.scoops.indexOf(s[0])>=0?" on":"") + '" data-scoop="' + esc(s[0]) + '">' + esc(s[0]) + ' +' + money0(s[1]) + '</button>').join("") +
+      '</div>' +
+      '<div class="b3foot"><div class="b3price"><span>' + esc(B.base) + (B.scoops.length ? ' + ' + B.scoops.length + ' scoop' + (B.scoops.length>1?'s':'') : '') + '</span><b>' + money0(total) + '</b></div>' +
+      '<button class="btn mango" id="b3add">Add to cart</button></div>' +
+      '<p class="footnote">Scoop prices are the shop\'s own per-scoop prices. Tax is added on the bill the same way as everything else.</p>' +
+    '</div>';
+  el.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { B.kind = b.dataset.kind; B.scoops = []; renderBuild(); });
+  el.querySelectorAll("[data-base]").forEach(b => b.onclick = () => { B.base = b.dataset.base; renderBuild(); });
+  el.querySelectorAll("[data-scoop]").forEach(b => b.onclick = () => {
+    const n = b.dataset.scoop, i = B.scoops.indexOf(n);
+    if (i >= 0) B.scoops.splice(i,1);
+    else if (B.scoops.length < 3) B.scoops.push(n);
+    else { toast("Three scoops is the most that fits"); return; }
+    renderBuild();
+  });
+  $("b3add").onclick = () => {
+    const it = itemByName(B.base); if (!it) return;
+    const opt = [B.base].concat(B.scoops).join(" + ");
+    CART.push({ key:"custom-" + Date.now(), id:"custom", name:"Build your own " + (B.kind === "waffle" ? "waffle" : "sundae"), p:buildPrice(), opt:opt, prefs:[], qty:1 });
+    saveCart(); paintCartCount();
+    toast("Added to cart");
+    show("cart");
+  };
+  b3mount();
+}
+
+function b3mount(){
+  const cv = $("b3canvas");
+  if (!cv) return;
+  if (!window.THREE){ cv.parentNode.insertAdjacentHTML("beforeend", '<div class="b3nothree">3D needs the three.js library from the CDN and it did not load. Everything else works: the prices and the cart are the same.</div>'); return; }
+  const THREE = window.THREE;
+  if (!b3){
+    let renderer;
+    try{ renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true}); }
+    catch(err){
+      cv.style.display = "none";
+      cv.parentNode.insertAdjacentHTML("beforeend", '<div class="b3nothree">This device or browser has no WebGL, so the 3D view cannot draw here. The base, the scoops and the prices still work exactly the same.</div>');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    cam.position.set(0, 3.4, 7.6); cam.lookAt(0, 0.9, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8a8, 0.95));
+    const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(4, 8, 6); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffe0b0, 0.4); rim.position.set(-5, 3, -4); scene.add(rim);
+    const group = new THREE.Group(); scene.add(group);
+    b3 = {renderer:renderer, scene:scene, cam:cam, group:group, drag:false, lx:0, ly:0, ry:0.4, rx:0.16, pops:[]};
+    cv.addEventListener("pointerdown", e => { b3.drag = true; b3.lx = e.clientX; b3.ly = e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointerup", e => { b3.drag = false; try{ cv.releasePointerCapture(e.pointerId); }catch(err){} });
+    cv.addEventListener("pointermove", e => {
+      if (!b3.drag) return;
+      b3.ry += (e.clientX - b3.lx) * 0.012;
+      b3.rx = Math.max(-0.35, Math.min(0.85, b3.rx + (e.clientY - b3.ly) * 0.006));
+      b3.lx = e.clientX; b3.ly = e.clientY;
+    });
+  }
+  b3resize();
+  b3build();
+  if (!b3raf) b3loop();
+}
+
+function b3resize(){
+  if (!b3) return;
+  const cv = $("b3canvas"); if (!cv) return;
+  const w = cv.clientWidth || 320, h = cv.clientHeight || 260;
+  b3.renderer.setSize(w, h, false);
+  b3.cam.aspect = w / h; b3.cam.updateProjectionMatrix();
+}
+
+function b3clear(){
+  if (!b3) return;
+  const g = b3.group;
+  while (g.children.length){ const c = g.children.pop(); g.remove(c); if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); }
+  b3.pops = [];
+}
+
+function b3build(){
+  if (!b3 || !window.THREE) return;
+  const THREE = window.THREE;
+  b3clear();
+  const g = b3.group;
+  const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:0.55, metalness:0.05}, o || {}));
+
+  /* shadow pad */
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(2.5, 40), new THREE.MeshBasicMaterial({color:0x1a2b40, transparent:true, opacity:0.10}));
+  pad.rotation.x = -Math.PI/2; pad.position.y = -0.02; g.add(pad);
+
+  if (B.kind === "waffle"){
+    /* plate */
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.2, 0.14, 44), mat(0xf3f1ec, {roughness:0.35}));
+    plate.position.y = 0.02; g.add(plate);
+    /* 3x3 waffle grid of little boxes */
+    const box = new THREE.BoxGeometry(0.66, 0.34, 0.66);
+    const wm = mat(0xd8a04a, {roughness:0.7});
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){
+      const m = new THREE.Mesh(box, wm);
+      m.position.set(i * 0.74, 0.28, j * 0.74);
+      m.rotation.y = (i + j) * 0.012;
+      g.add(m);
+    }
+    /* a drizzle ring */
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.055, 8, 40), mat(0x4a2c18, {roughness:0.4}));
+    ring.rotation.x = Math.PI/2; ring.position.y = 0.47; g.add(ring);
+    B.scoops.forEach((n, i) => {
+      const f = SCOOPS.find(x => x[0] === n); if (!f) return;
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.56, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.42}));
+      s.position.set((i - 1) * 0.34, 0.92 + i * 0.5, (i % 2 ? 0.2 : -0.16));
+      g.add(s); b3.pops.push({o:s, t:0});
+    });
+  } else {
+    /* sundae glass */
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.72, 1.7, 32, 1, true),
+      new THREE.MeshStandardMaterial({color:0xdfeaf2, transparent:true, opacity:0.45, roughness:0.15, metalness:0.0, side:THREE.DoubleSide}));
+    glass.position.y = 1.05; g.add(glass);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.5, 16), mat(0xdfeaf2, {transparent:true, opacity:0.55}));
+    stem.position.y = 0.25; g.add(stem);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 28), mat(0xeef4f8, {transparent:true, opacity:0.6}));
+    foot.position.y = 0.06; g.add(foot);
+    const base = new THREE.Mesh(new THREE.SphereGeometry(0.86, 26, 18), mat(0xf0d9a8, {roughness:0.5}));
+    base.position.y = 0.62; g.add(base);
+    B.scoops.forEach((n, i) => {
+      const f = SCOOPS.find(x => x[0] === n); if (!f) return;
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.42}));
+      s.position.set(i === 1 ? 0.24 : i === 2 ? -0.26 : 0, 1.18 + i * 0.62, i === 1 ? -0.18 : 0.12);
+      g.add(s); b3.pops.push({o:s, t:0});
+    });
+  }
+  g.rotation.set(b3.rx, b3.ry, 0);
+  b3.pops.forEach(p => { p.o.scale.set(0.01, 0.01, 0.01); });
+}
+
+function b3loop(){
+  b3raf = requestAnimationFrame(b3loop);
+  if (!b3) return;
+  const g = b3.group;
+  if (!b3.drag) b3.ry += 0.0035;
+  g.rotation.y += (b3.ry - g.rotation.y) * 0.12;
+  g.rotation.x += (b3.rx - g.rotation.x) * 0.12;
+  b3.pops.forEach(p => {
+    if (p.t < 1){ p.t = Math.min(1, p.t + 0.06); const s = p.t < 0.7 ? p.t / 0.7 * 1.12 : 1.12 - (p.t - 0.7) / 0.3 * 0.12; p.o.scale.set(s, s, s); }
+  });
+  b3.renderer.render(b3.scene, b3.cam);
+}
+function b3stop(){ if (b3raf){ cancelAnimationFrame(b3raf); b3raf = 0; } }
+
 function boot(){
   loadCart(); paintCartCount();
   if (QR_SRC){ $("qrImg").src = QR_SRC; $("qrImg").style.display = "block"; $("qrPh").style.display = "none"; }
@@ -1182,6 +1405,7 @@ function boot(){
   $("ownBtn").onclick = () => show("owner");
   $("back").onclick = () => show("menu");
   $("startBtn").onclick = () => show("menu");
+  $("buildBtn").onclick = () => show("build");
   $("showQrBtn").onclick = openQR;
   $("sheetX").onclick = closeSheet;
   $("scrim").onclick = closeSheet;
