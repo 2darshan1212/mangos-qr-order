@@ -1531,12 +1531,26 @@ function b3mount(){
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.94;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
     cam.position.set(0, 3.2, 7.4); cam.lookAt(0, 1.0, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c8a8, 0.95));
-    const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(4, 8, 6); scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffe0b0, 0.4); rim.position.set(-5, 3, -4); scene.add(rim);
+    scene.environment = b3env(THREE, renderer);
+    scene.add(new THREE.HemisphereLight(0xfff4e2, 0x3a2c1e, 0.26));
+    const key = new THREE.DirectionalLight(0xfff1dc, 1.35);
+    key.position.set(4.5, 8.5, 6); key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 1; key.shadow.camera.far = 30;
+    key.shadow.camera.left = -6; key.shadow.camera.right = 6;
+    key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
+    key.shadow.bias = -0.0009; key.shadow.radius = 3;
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x9fe9ff, 0.55); rim.position.set(-5.5, 3.5, -4.5); scene.add(rim);
+    const warm = new THREE.DirectionalLight(0xffcf8a, 0.34); warm.position.set(-2, 2, 5); scene.add(warm);
     const group = new THREE.Group(); scene.add(group);
     b3 = {renderer:renderer, scene:scene, cam:cam, group:group, drag:false, lx:0, ly:0, ry:0.4, rx:0.16, pops:[], scoopMeshes:[], vel:0, moved:0};
     b3.ray = new THREE.Raycaster();
@@ -1634,59 +1648,205 @@ function b3clear(){
   b3.pops = []; b3.scoopMeshes = [];
 }
 
+
+/* ---------- studio helpers: environment, textures, geometry ---------- */
+let b3envCache = null;
+function b3env(THREE, renderer){
+  if (b3envCache) return b3envCache;
+  try{
+    const pm = new THREE.PMREMGenerator(renderer);
+    const room = new THREE.Scene();
+    room.add(new THREE.Mesh(new THREE.BoxGeometry(24, 14, 24),
+      new THREE.MeshBasicMaterial({color: 0x241c15, side: THREE.BackSide})));
+    const soft = new THREE.Mesh(new THREE.PlaneGeometry(10, 10),
+      new THREE.MeshBasicMaterial({color: new THREE.Color(7, 6.3, 5.2)}));
+    soft.position.set(0, 6.9, 0); soft.rotation.x = Math.PI/2; room.add(soft);
+    const warmPanel = new THREE.Mesh(new THREE.PlaneGeometry(7, 9),
+      new THREE.MeshBasicMaterial({color: new THREE.Color(2.4, 1.4, 0.6)}));
+    warmPanel.position.set(-11.8, 1, 2); warmPanel.rotation.y = Math.PI/2; room.add(warmPanel);
+    const coolPanel = new THREE.Mesh(new THREE.PlaneGeometry(7, 9),
+      new THREE.MeshBasicMaterial({color: new THREE.Color(0.5, 0.95, 1.15)}));
+    coolPanel.position.set(11.8, 1, -2); coolPanel.rotation.y = -Math.PI/2; room.add(coolPanel);
+    const rt = pm.fromScene(room, 0.04);
+    pm.dispose();
+    b3envCache = rt.texture;
+    return b3envCache;
+  }catch(err){ return null; }
+}
+
+
+function b3bg(THREE){
+  const c = document.createElement("canvas"); c.width = 8; c.height = 256;
+  const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#fffdf6"); g.addColorStop(0.55, "#fdeecd"); g.addColorStop(1, "#f8ddab");
+  x.fillStyle = g; x.fillRect(0, 0, 8, 256);
+  const t = new THREE.CanvasTexture(c);
+  if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+
+function b3waffleNoise(x, w, h){
+  for (let i = 0; i < 3200; i++){
+    const r = Math.random() * 3.4 + 0.6, t = Math.random();
+    x.fillStyle = t < 0.42 ? "rgba(120,70,26,0.42)" : (t < 0.8 ? "rgba(232,182,112,0.4)" : "rgba(86,48,16,0.35)");
+    x.beginPath(); x.arc(Math.random() * w, Math.random() * h, r, 0, 7); x.fill();
+  }
+}
+function b3waffleTex(THREE){
+  if (b3waffleTex.c) return b3waffleTex.c;
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const x = c.getContext("2d");
+  const grd = x.createLinearGradient(0, 0, 512, 512);
+  grd.addColorStop(0, "#c47a2c"); grd.addColorStop(0.5, "#a9641d"); grd.addColorStop(1, "#8a4c12");
+  x.fillStyle = grd; x.fillRect(0, 0, 512, 512);
+  b3waffleNoise(x, 512, 512);
+  x.strokeStyle = "rgba(48,24,4,0.95)"; x.lineWidth = 13;
+  for (let i = 0; i <= 3; i++){
+    const q = Math.round(i * 512 / 3);
+    x.beginPath(); x.moveTo(q, 0); x.lineTo(q, 512); x.stroke();
+    x.beginPath(); x.moveTo(0, q); x.lineTo(512, q); x.stroke();
+  }
+  x.strokeStyle = "rgba(255,206,140,0.30)"; x.lineWidth = 3;
+  for (let i = 0; i <= 3; i++){
+    const q = Math.round(i * 512 / 3) + 9;
+    x.beginPath(); x.moveTo(q, 0); x.lineTo(q, 512); x.stroke();
+    x.beginPath(); x.moveTo(0, q); x.lineTo(512, q); x.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = 4;
+  b3waffleTex.c = tex;
+  return tex;
+}
+function b3waffleSideTex(THREE){
+  if (b3waffleSideTex.c) return b3waffleSideTex.c;
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d");
+  const grd = x.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0, "#b0691f"); grd.addColorStop(0.6, "#8d4f12"); grd.addColorStop(1, "#6d3c0c");
+  x.fillStyle = grd; x.fillRect(0, 0, 256, 256);
+  b3waffleNoise(x, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = 4;
+  b3waffleSideTex.c = tex;
+  return tex;
+}
+
+function b3waffleMesh(THREE, mat){
+  const grp = new THREE.Group();
+  const S = 2.55, T = 0.4, CELLS = 3;
+  const geo = new THREE.BoxGeometry(S, T, S, 96, 3, 96);
+  const p = geo.attributes.position;
+  const per = S / CELLS;
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const top = y > 0.0001, bot = y < -0.0001;
+    if (!top && !bot) continue;
+    const pocket = Math.cos((x / per) * Math.PI * 2) * Math.cos((z / per) * Math.PI * 2);
+    const depth = 0.5 + 0.5 * pocket;
+    const edge = Math.max(Math.abs(x), Math.abs(z)) / (S / 2);
+    const rim = edge > 0.9 ? (edge - 0.9) / 0.1 : 0;
+    const d = depth * (1 - rim * rim) * 0.115;
+    const shrink = 1 - rim * rim * 0.05;
+    p.setXYZ(i, x * shrink, top ? y - d : y + d * 0.55, z * shrink);
+  }
+  geo.computeVertexNormals();
+  const topMat = mat;
+  const sideMat = mat.clone();
+  sideMat.map = b3waffleSideTex(THREE); sideMat.bumpMap = sideMat.map; sideMat.color = new THREE.Color(0xffffff);
+  const mesh = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  grp.add(mesh);
+  return grp;
+}
+
+const b3scoopCache = {};
+function b3scoopGeo(THREE, seed){
+  const k = "s" + seed;
+  if (b3scoopCache[k]) return b3scoopCache[k];
+  const g = new THREE.SphereGeometry(0.56, 44, 32);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 7.3 + seed) * Math.sin(v.y * 6.1 + seed * 1.7) * Math.sin(v.z * 8.2 + seed * 0.6);
+    const ridge = Math.sin(Math.atan2(v.z, v.x) * 9 + seed * 2.1);
+    const scale = 1 + n * 0.075 + ridge * 0.028;
+    v.multiplyScalar(scale);
+    v.y *= 0.93;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  b3scoopCache[k] = g;
+  return g;
+}
+
 function b3build(){
   if (!b3 || !window.THREE) return;
   const THREE = window.THREE;
   b3clear();
   const g = b3.group;
-  const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:0.55, metalness:0.05}, o || {}));
+  const mat = (c, o) => new THREE.MeshPhysicalMaterial(Object.assign({
+    color:c, roughness:0.5, metalness:0.0, clearcoat:0.25, clearcoatRoughness:0.55, envMapIntensity:0.6
+  }, o || {}));
 
   /* soft shadow pad, kept out of the camera fit so it does not shrink the food */
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(1.45, 40), new THREE.MeshBasicMaterial({color:0x1a2b40, transparent:true, opacity:0.05}));
-  pad.rotation.x = -Math.PI/2; pad.position.y = -0.02; pad.userData.skipFit = true; g.add(pad);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({color:0x3a2a12, opacity:0.22}));
+  pad.rotation.x = -Math.PI/2; pad.position.y = -0.03; pad.userData.skipFit = true; pad.receiveShadow = true; g.add(pad);
 
   if (B.kind === "waffle"){
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.82, 0.14, 44), mat(0xf6f4ef, {roughness:0.3}));
-    plate.position.y = 0.02; g.add(plate);
-    const box = new THREE.BoxGeometry(0.78, 0.36, 0.78);
-    const wm = mat(0xc98f3e, {roughness:0.8});
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){
-      const m = new THREE.Mesh(box, wm);
-      m.position.set(i * 0.86, 0.31, j * 0.86);
-      g.add(m);
-    }
-    const syrupMat = mat(0x4a2c18, {roughness:0.3});
-    [[0.43,0.43],[-0.43,0.43],[0.43,-0.43],[-0.43,-0.43],[0,0]].forEach(pt => {
-      const d = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), syrupMat);
-      d.position.set(pt[0], 0.5, pt[1]); d.scale.y = 0.5; g.add(d);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.8, 0.13, 56),
+      mat(0xf7f5f0, {roughness:0.18, clearcoat:0.9, clearcoatRoughness:0.12}));
+    plate.position.y = 0.01; plate.receiveShadow = true; g.add(plate);
+    const wtex = b3waffleTex(THREE);
+    const wm = mat(0xffffff, {
+      map:wtex, bumpMap:wtex, bumpScale:0.14, roughness:0.66, clearcoat:0.22, clearcoatRoughness:0.55, envMapIntensity:0.65
+    });
+    const waffle = b3waffleMesh(THREE, wm);
+    waffle.position.y = 0.26;
+    g.add(waffle);
+    const syrupMat = mat(0x2f1a0c, {roughness:0.12, clearcoat:1, clearcoatRoughness:0.05, envMapIntensity:1.4});
+    [[0.42,0.42],[-0.42,0.42],[0.42,-0.42],[-0.42,-0.42],[0,0.02]].forEach(pt => {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), syrupMat);
+      d.position.set(pt[0], 0.49, pt[1]); d.scale.y = 0.42; d.castShadow = true; g.add(d);
     });
     const spot = [[0, 1.06, 0], [-0.82, 0.9, 0.42], [0.82, 0.9, -0.42]];
     B.scoops.forEach((n, i) => {
       const f = SCOOPS.find(x => x[0] === n); if (!f) return;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.56, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.4}));
+      const s = new THREE.Mesh(b3scoopGeo(THREE, 1.3 + i * 2.7), mat(parseInt(f[2].slice(1),16), {roughness:0.44, clearcoat:0.3, clearcoatRoughness:0.55}));
       const p3 = spot[Math.min(i, 2)];
       s.position.set(p3[0], p3[1], p3[2]);
+      s.castShadow = true; s.receiveShadow = true;
       s.userData.scoop = n;
       g.add(s); b3.pops.push({o:s, t:0}); b3.scoopMeshes.push(s);
     });
   } else {
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.6, 1.7, 32, 1, true),
-      new THREE.MeshStandardMaterial({color:0xeaf2f8, transparent:true, opacity:0.18, roughness:0.1, metalness:0, side:THREE.DoubleSide}));
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color:0xeef6fb, metalness:0, roughness:0.05, transparent:true, opacity:0.3,
+      envMapIntensity:1.8, clearcoat:1, clearcoatRoughness:0.03, side:THREE.DoubleSide,
+      depthWrite:false
+    });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.6, 1.7, 48, 1, true), glassMat);
     glass.position.y = 1.05; g.add(glass);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.045, 10, 36), mat(0xeaf2f8, {transparent:true, opacity:0.5}));
+    const glassBottom = new THREE.Mesh(new THREE.CircleGeometry(0.6, 40), glassMat);
+    glassBottom.rotation.x = -Math.PI/2; glassBottom.position.y = 0.2; g.add(glassBottom);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.04, 12, 48), glassMat);
     rim.rotation.x = Math.PI/2; rim.position.y = 1.9; g.add(rim);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 16), mat(0xeaf2f8, {transparent:true, opacity:0.45}));
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 20), glassMat);
     stem.position.y = 0.25; g.add(stem);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.66, 0.12, 28), mat(0xeef4f8, {transparent:true, opacity:0.5}));
-    foot.position.y = 0.06; g.add(foot);
-    const base = new THREE.Mesh(new THREE.SphereGeometry(0.72, 26, 18), mat(0xf2ddb0, {roughness:0.5}));
-    base.position.y = 0.95; g.add(base);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.66, 0.11, 36), glassMat);
+    foot.position.y = 0.055; g.add(foot);
+    const base = new THREE.Mesh(new THREE.SphereGeometry(0.72, 34, 24), mat(0xf3e2bb, {roughness:0.55, clearcoat:0.2}));
+    base.position.y = 0.95; base.castShadow = true; g.add(base);
     const spot = [[0, 2.16, 0], [-0.8, 1.72, 0.34], [0.8, 1.72, -0.34]];
     B.scoops.forEach((n, i) => {
       const f = SCOOPS.find(x => x[0] === n); if (!f) return;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.55, 26, 20), mat(parseInt(f[2].slice(1),16), {roughness:0.4}));
+      const s = new THREE.Mesh(b3scoopGeo(THREE, 4.1 + i * 3.3), mat(parseInt(f[2].slice(1),16), {roughness:0.44, clearcoat:0.3, clearcoatRoughness:0.55}));
       const p3 = spot[Math.min(i, 2)];
       s.position.set(p3[0], p3[1], p3[2]);
+      s.castShadow = true; s.receiveShadow = true;
       s.userData.scoop = n;
       g.add(s); b3.pops.push({o:s, t:0}); b3.scoopMeshes.push(s);
     });
