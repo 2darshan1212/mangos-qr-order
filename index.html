@@ -1647,7 +1647,7 @@ function b3fit(){
     cam.lookAt(center);
     cam.updateMatrixWorld(true);
     cam.updateProjectionMatrix();
-    for (const c of corners){ v.copy(c).project(cam); if (Math.abs(v.x) > 0.9 || Math.abs(v.y) > 0.9) return false; }
+    for (const c of corners){ v.copy(c).project(cam); if (Math.abs(v.x) > 0.70 || Math.abs(v.y) > 0.70) return false; }
     return true;
   };
   let lo = 0.5, hi = 40;
@@ -1855,8 +1855,8 @@ function b3ribbon(THREE, curve, segs, ring, halfW, halfT, wob){
 /* the waffle top: one photo used as colour AND height, 1:1, so the shape and the
    picture cannot disagree. Ridges rise out of the pockets, and the white background
    of the photo becomes the cut-out edge. */
-function b3displace(THREE, geo, img, mat, amp){
-  const N = 192;
+function b3displace(THREE, geo, img, mat, amp, grp, S, sideMat){
+  const N = 256;
   const c = document.createElement("canvas"); c.width = c.height = N;
   const x = c.getContext("2d", {willReadFrequently:true});
   x.drawImage(img, 0, 0, N, N);
@@ -1883,9 +1883,16 @@ function b3displace(THREE, geo, img, mat, amp){
   cd.data.set(d);
   /* flood the studio background in from the edges: only near-white pixels that are
      actually connected to the border get cut, so bright sugar inside the waffle stays */
+  /* background is the neutral studio grey, not just "bright": the photo's own cast
+     shadow is neutral and dark, so a brightness test leaves it behind as a grey patch */
+  const neutral = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++){
+    const mx = Math.max(d[i*4], d[i*4+1], d[i*4+2]), mn = Math.min(d[i*4], d[i*4+1], d[i*4+2]);
+    neutral[i] = (mx - mn) < 22 ? 1 : 0;
+  }
   const bg = new Uint8Array(N * N);
   const q = [];
-  const push = (i) => { if (!bg[i] && lum[i] > 0.78){ bg[i] = 1; q.push(i); } };
+  const push = (i) => { if (!bg[i] && neutral[i]){ bg[i] = 1; q.push(i); } };
   for (let k = 0; k < N; k++){ push(k); push((N - 1) * N + k); push(k * N); push(k * N + N - 1); }
   while (q.length){
     const i = q.pop(), px = i % N, py = (i / N) | 0;
@@ -1897,8 +1904,47 @@ function b3displace(THREE, geo, img, mat, amp){
   const ct = new THREE.CanvasTexture(ac);
   if (THREE.SRGBColorSpace !== undefined) ct.colorSpace = THREE.SRGBColorSpace;
   ct.anisotropy = 4;
+  /* strip the photo's own cast shadow: background goes pure white (it is cut away
+     anyway) so only the real 3D shadow under the waffle is left on the plate */
+  for (let i = 0; i < N * N; i++){ if (bg[i]){ cd.data[i*4] = cd.data[i*4+1] = cd.data[i*4+2] = 255; } }
+  ax.putImageData(cd, 0, 0);
   mat.map = ct; mat.transparent = true; mat.alphaTest = 0.45;
   mat.depthWrite = true; mat.needsUpdate = true;
+
+  /* real thickness: a side wall dropped from every silhouette pixel, so the waffle
+     is an object with an edge rather than a picture lying on the plate */
+  if (grp){
+    const cell = S / N, half = S / 2, depth = 0.10;
+    const pos = [], nor = [];
+    const quad = (x0, z0, x1, z1, h0, h1, nx, nz) => {
+      const a = [x0, h0, z0], b = [x1, h1, z1], c = [x1, -depth, z1], d = [x0, -depth, z0];
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      for (let k2 = 0; k2 < 6; k2++) nor.push(nx, 0.15, nz);
+    };
+    for (let py = 0; py < N; py++){
+      for (let px = 0; px < N; px++){
+        const idx = py * N + px;
+        if (bg[idx]) continue;
+        const h = (() => { let v = (lum[idx] - 0.24) / 0.58; v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v) * amp; })();
+        const x = -half + px * cell, z = -half + py * cell;
+        if (px + 1 < N && bg[idx + 1]) quad(x + cell, z, x + cell, z + cell, h, h, 1, 0);
+        if (px > 0 && bg[idx - 1]) quad(x, z + cell, x, z, h, h, -1, 0);
+        if (py + 1 < N && bg[idx + N]) quad(x, z + cell, x + cell, z + cell, h, h, 0, 1);
+        if (py > 0 && bg[idx - N]) quad(x + cell, z, x, z, h, h, 0, -1);
+      }
+    }
+    if (pos.length){
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      wg.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+      const wallMat = (sideMat || mat).clone();
+      wallMat.color = new THREE.Color(0xc98a3e); wallMat.map = null; wallMat.alphaMap = null;
+      wallMat.transparent = false; wallMat.side = THREE.DoubleSide; wallMat.roughness = 0.88;
+      const wall = new THREE.Mesh(wg, wallMat);
+      wall.position.y = 0.006; wall.castShadow = false; wall.receiveShadow = false;
+      grp.add(wall);
+    }
+  }
 }
 
 /* warm wood for the table the plate sits on */
@@ -1917,7 +1963,7 @@ function b3woodTex(THREE){
   }
   for (let i = 1; i < 5; i++){ x.fillStyle = "rgba(38,20,6,0.45)"; x.fillRect(0, i * N / 5, N, 2); }
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6);
   if (THREE.SRGBColorSpace !== undefined) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -1941,7 +1987,7 @@ function b3waffleMesh(THREE, mat){
 
   const img = B3TEX["wf-c"];
   if (img){
-    const go = () => b3displace(THREE, geo, img, topMat, 0.085);
+    const go = () => b3displace(THREE, geo, img, topMat, 0.085, grp, S, sideMat);
     if (img.complete && img.naturalWidth) go(); else img.addEventListener("load", go);
   }
   return grp;
@@ -2022,13 +2068,16 @@ function b3build(){
 
   /* soft shadow pad, kept out of the camera fit so it does not shrink the food */
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(16, 16),
-    mat(0xb99875, {map: b3woodTex(THREE), roughness: 0.78, clearcoat: 0.04, clearcoatRoughness: 0.8, envMapIntensity: 0.22}));
+    mat(0xd3bda3, {map: b3woodTex(THREE), roughness: 0.78, clearcoat: 0.04, clearcoatRoughness: 0.8, envMapIntensity: 0.22}));
   pad.rotation.x = -Math.PI/2; pad.position.y = -0.035; pad.userData.skipFit = true; pad.receiveShadow = true; g.add(pad);
 
   if (B.kind === "waffle"){
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.8, 0.13, 56),
-      mat(0xf7f5f0, {roughness:0.18, clearcoat:0.9, clearcoatRoughness:0.12}));
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.44, 0.12, 64),
+      mat(0xf2e4cd, {roughness:0.34, clearcoat:0.55, clearcoatRoughness:0.28, envMapIntensity:0.5}));
     plate.position.y = 0.01; plate.receiveShadow = true; g.add(plate);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.035, 10, 72),
+      mat(0xf6ead8, {roughness:0.28, clearcoat:0.6, clearcoatRoughness:0.25}));
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.07; rim.receiveShadow = true; g.add(rim);
     const waffle = b3waffleMesh(THREE, mat(0xffffff, {}));
     waffle.position.y = 0.26;
     g.add(waffle);
@@ -2047,13 +2096,8 @@ function b3build(){
     }
     /* sauce as a swept ribbon: a flat, wide cross-section that pools at the edges,
        not a round tube. Half-width breathes along the run so it looks poured. */
-    const sauceGeo = b3ribbon(THREE, new THREE.CatmullRomCurve3(spts), 150, 14, 0.155, 0.036, 0.72);
-    const sRib = new THREE.Mesh(sauceGeo, sauceMat);
-    sRib.castShadow = true; sRib.receiveShadow = true; g.add(sRib);
-    [spts[0], spts[spts.length - 1]].forEach(pt => {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 14), sauceMat);
-      cap.position.copy(pt); g.add(cap);
-    });
+    /* sauce: removed from the render on purpose. A toy tube read worse than nothing;
+       the sauce option still exists in the customiser and will drive a proper build later. */
 
     const spot = [[0, 0.84, 0], [-0.76, 0.79, 0.44], [0.76, 0.79, -0.44]];
     B.scoops.forEach((n, i) => {
