@@ -1828,19 +1828,19 @@ function b3build(){
       envMapIntensity:1.8, clearcoat:1, clearcoatRoughness:0.03, side:THREE.DoubleSide,
       depthWrite:false
     });
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.6, 1.7, 48, 1, true), glassMat);
-    glass.position.y = 1.05; g.add(glass);
-    const glassBottom = new THREE.Mesh(new THREE.CircleGeometry(0.6, 40), glassMat);
-    glassBottom.rotation.x = -Math.PI/2; glassBottom.position.y = 0.2; g.add(glassBottom);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.04, 12, 48), glassMat);
-    rim.rotation.x = Math.PI/2; rim.position.y = 1.9; g.add(rim);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.62, 1.9, 48, 1, true), glassMat);
+    glass.position.y = 1.15; g.add(glass);
+    const glassBottom = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), glassMat);
+    glassBottom.rotation.x = -Math.PI/2; glassBottom.position.y = 0.22; g.add(glassBottom);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.042, 12, 48), glassMat);
+    rim.rotation.x = Math.PI/2; rim.position.y = 2.1; g.add(rim);
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 20), glassMat);
     stem.position.y = 0.25; g.add(stem);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.66, 0.11, 36), glassMat);
     foot.position.y = 0.055; g.add(foot);
-    const base = new THREE.Mesh(new THREE.SphereGeometry(0.72, 34, 24), mat(0xf3e2bb, {roughness:0.55, clearcoat:0.2}));
-    base.position.y = 0.95; base.castShadow = true; g.add(base);
-    const spot = [[0, 2.16, 0], [-0.8, 1.72, 0.34], [0.8, 1.72, -0.34]];
+    const base = new THREE.Mesh(new THREE.SphereGeometry(0.66, 34, 24), mat(0xf3e2bb, {roughness:0.55, clearcoat:0.2}));
+    base.position.y = 0.62; base.castShadow = true; g.add(base);
+    const spot = [[0, 1.58, 0], [-0.55, 1.26, 0.3], [0.55, 1.26, -0.3]];
     B.scoops.forEach((n, i) => {
       const f = SCOOPS.find(x => x[0] === n); if (!f) return;
       const s = new THREE.Mesh(b3scoopGeo(THREE, 4.1 + i * 3.3), mat(parseInt(f[2].slice(1),16), {roughness:0.44, clearcoat:0.3, clearcoatRoughness:0.55}));
