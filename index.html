@@ -277,6 +277,13 @@
   .citem .iline{font-size:13px}
 
   .b3base{position:absolute;left:12px;top:10px;font-size:11px;font-weight:800;color:#7a6a48;background:rgba(255,255,255,.72);padding:5px 9px;border-radius:999px;backdrop-filter:blur(4px)}
+
+  .row .tile{width:46px;height:46px;flex:0 0 auto;border-radius:13px;overflow:hidden;box-shadow:0 1px 0 #efe6d4}
+  .row .tile svg{width:100%;height:100%;display:block}
+  .cathead{align-items:center}
+  .cathead>div:first-child{display:flex;flex-direction:column;gap:2px}
+  .catart{width:58px;height:58px;flex:0 0 auto;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(20,38,63,.07)}
+  .catart svg{width:100%;height:100%;display:block}
 </style>
 </head>
 <body>
@@ -602,10 +609,97 @@ function renderChips(){
     renderChips(); renderMenu();
   });
 }
+/* ================= drawn menu artwork (no photos: nothing here is anyone else's food) ================= */
+/* Small flat illustrations in the app's own warm palette. One per item row, one big one per category. */
+const ART = {
+  waffle: '<rect x="10" y="16" width="36" height="26" rx="4" fill="#e8a94b"/><g fill="#c9822f">' +
+    '<rect x="13" y="19" width="9" height="9" rx="2"/><rect x="24" y="19" width="9" height="9" rx="2"/><rect x="35" y="19" width="8" height="9" rx="2"/>' +
+    '<rect x="13" y="30" width="9" height="9" rx="2"/><rect x="24" y="30" width="9" height="9" rx="2"/><rect x="35" y="30" width="8" height="9" rx="2"/></g>' +
+    '<circle cx="28" cy="20" r="4" fill="#fff6e2"/><circle cx="22" cy="22" r="2.2" fill="#5a3a24"/>',
+  sundae: '<path d="M16 24h24l-3 20a4 4 0 0 1-4 3h-10a4 4 0 0 1-4-3z" fill="#eaf3f8" stroke="#cdd9e2" stroke-width="1.6"/>' +
+    '<path d="M18 34h20l-1.6 10a3 3 0 0 1-3 2.6H22.6a3 3 0 0 1-3-2.6z" fill="#f6c454"/>' +
+    '<circle cx="23" cy="19" r="7" fill="#fdf0d2"/><circle cx="33" cy="19" r="7" fill="#f7b8c0"/>' +
+    '<circle cx="28" cy="11" r="4.4" fill="#fff6e2"/><circle cx="28" cy="7.5" r="2" fill="#d0453f"/>',
+  kulfi: '<rect x="24" y="30" width="8" height="16" rx="3" fill="#d9b382"/>' +
+    '<path d="M19 14a9 9 0 0 1 18 0v14a4 4 0 0 1-4 4H23a4 4 0 0 1-4-4z" fill="#f8eed6"/>' +
+    '<circle cx="24" cy="18" r="1.6" fill="#a9c98a"/><circle cx="31" cy="22" r="1.6" fill="#a9c98a"/><circle cx="28" cy="14" r="1.4" fill="#c9a15a"/>',
+  shake: '<path d="M17 20h22l-2.5 24a4 4 0 0 1-4 3.6H23.5a4 4 0 0 1-4-3.6z" fill="#fff3dc" stroke="#e8d5b0" stroke-width="1.4"/>' +
+    '<path d="M18.4 30h19.2l-1.6 14a3 3 0 0 1-3 2.6H23a3 3 0 0 1-3-2.6z" fill="#6b4230"/>' +
+    '<circle cx="28" cy="19" r="6" fill="#fff8ec"/><rect x="31" y="4" width="3" height="14" rx="1.5" fill="#f5a623" transform="rotate(12 32 11)"/>',
+  coffee: '<path d="M14 20h26v14a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8z" fill="#fff6e8" stroke="#dcc9a8" stroke-width="1.4"/>' +
+    '<path d="M15.5 26h23v8a6.5 6.5 0 0 1-6.5 6.5h-10a6.5 6.5 0 0 1-6.5-6.5z" fill="#a97246"/>' +
+    '<path d="M40 23h4a4 4 0 0 1 0 8h-4" fill="none" stroke="#dcc9a8" stroke-width="2.4"/>' +
+    '<path d="M22 13c0-3 3-3 3-6M30 13c0-3 3-3 3-6" stroke="#cbbba4" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  juice: '<path d="M18 16h20l-2.6 30a3 3 0 0 1-3 2.6H23.6a3 3 0 0 1-3-2.6z" fill="#ffe6b0" stroke="#e8cf9a" stroke-width="1.4"/>' +
+    '<path d="M19.4 28h17.2l-1.6 18a2.6 2.6 0 0 1-2.6 2.4H23.6a2.6 2.6 0 0 1-2.6-2.4z" fill="#f7a93c"/>' +
+    '<rect x="30" y="4" width="3" height="16" rx="1.5" fill="#a9c98a" transform="rotate(14 31 12)"/>' +
+    '<circle cx="20" cy="22" r="4.5" fill="#f7c454"/>',
+  boba: '<path d="M18 18h20l-2 28a3.4 3.4 0 0 1-3.4 3H23.4a3.4 3.4 0 0 1-3.4-3z" fill="#f3e6d2" stroke="#ddc9a8" stroke-width="1.4"/>' +
+    '<path d="M19.6 26h16.8l-1.4 20a2.8 2.8 0 0 1-2.8 2.6H23.8a2.8 2.8 0 0 1-2.8-2.6z" fill="#c98f5a"/>' +
+    '<g fill="#3b2a1e"><circle cx="24" cy="44" r="2.4"/><circle cx="29" cy="46" r="2.4"/><circle cx="33" cy="43" r="2.4"/><circle cx="27" cy="40" r="2.2"/></g>' +
+    '<rect x="30" y="6" width="3" height="14" rx="1.5" fill="#f5a623" transform="rotate(12 31 13)"/>',
+  burger: '<path d="M12 24c0-7 7-11 16-11s16 4 16 11z" fill="#e8b06a"/>' +
+    '<rect x="12" y="25" width="32" height="5" rx="2.5" fill="#a9c98a"/>' +
+    '<rect x="13" y="30" width="30" height="6" rx="3" fill="#8a5a34"/>' +
+    '<path d="M13 37h30a4 4 0 0 1-4 5H17a4 4 0 0 1-4-5z" fill="#e8b06a"/>' +
+    '<g fill="#fff6e2"><circle cx="22" cy="19" r="1.3"/><circle cx="28" cy="17" r="1.3"/><circle cx="34" cy="19" r="1.3"/></g>',
+  fries: '<path d="M16 26h24l-2.5 20a3 3 0 0 1-3 2.6h-13a3 3 0 0 1-3-2.6z" fill="#d0453f"/>' +
+    '<g fill="#f5c451"><rect x="19" y="12" width="4" height="18" rx="1.6" transform="rotate(-8 21 21)"/><rect x="25" y="9" width="4" height="20" rx="1.6"/><rect x="31" y="12" width="4" height="18" rx="1.6" transform="rotate(8 33 21)"/></g>' +
+    '<path d="M16 26h24l-.8 6H16.8z" fill="#b83a35"/>',
+  kunafa: '<rect x="12" y="26" width="32" height="16" rx="4" fill="#e8b06a"/>' +
+    '<path d="M12 30h32" stroke="#c9822f" stroke-width="2"/>' +
+    '<path d="M14 22h28a4 4 0 0 1 0 6H14a4 4 0 0 1 0-6z" fill="#f8eed6"/>' +
+    '<g fill="#a9c98a"><circle cx="20" cy="25" r="1.5"/><circle cx="28" cy="24.5" r="1.5"/><circle cx="36" cy="25" r="1.5"/></g>' +
+    '<path d="M18 42h20" stroke="#d9b382" stroke-width="2.4" stroke-linecap="round"/>',
+  cone: '<path d="M20 30h16l-7 18a1.4 1.4 0 0 1-2 0z" fill="#e8b06a"/>' +
+    '<circle cx="23" cy="24" r="7" fill="#f7b8c0"/><circle cx="33" cy="24" r="7" fill="#f8eed6"/>' +
+    '<circle cx="28" cy="17" r="6.5" fill="#f6c454"/>'
+};
+const ART_BY_CAT = { sundaes:"sundae", egyptian:"kunafa", waffles:"waffle", bites:"burger",
+  choc:"shake", coffee:"coffee", shakes:"shake", juice:"juice", boba:"boba", icshake:"shake", scoops:"cone" };
+function artKey(name, catId){
+  const n = String(name || "").toLowerCase();
+  if (/waffle/.test(n)) return "waffle";
+  if (/kulfi|falooda/.test(n)) return "kulfi";
+  if (/burger/.test(n)) return "burger";
+  if (/sandwich/.test(n)) return "burger";
+  if (/fries|wedge|nugget/.test(n)) return "fries";
+  if (/boba/.test(n)) return "boba";
+  if (/coffee/.test(n)) return "coffee";
+  if (/shake/.test(n)) return "shake";
+  if (/juice|mojito|lemon|mint|lime|pineapple|watermelon|mosambi|orange|ginger|salt/.test(n)) return catId === "boba" ? "boba" : "juice";
+  if (/kunafa|ashtota|koushri|qashtuta|baklava/.test(n)) return "kunafa";
+  if (/scoop|vanilla|strawberry|mango|chocolate|butterscotch|currant|pistachio|fig|kesar/.test(n) && catId === "scoops") return "cone";
+  return ART_BY_CAT[catId] || "sundae";
+}
+/* the flavour decides the colour of the bits on top, so two waffles never look the same */
+function flavourDots(name){
+  const n = String(name || "").toLowerCase();
+  let c = null, count = 3;
+  if (/oreo|brownie|chocolate|nutella|choco/.test(n)) c = "#5a3a24";
+  else if (/caramel|biscoff|butterscotch|fig|honey|jaggery/.test(n)) c = "#c9822f";
+  else if (/pistachio|pista|kesar|kulfi/.test(n)) c = "#a9c98a";
+  else if (/strawberry|rose|lychee|watermelon/.test(n)) c = "#f2a0b0";
+  else if (/mango|alphonso/.test(n)) c = "#f6c454";
+  else if (/currant|blueberry|blue/.test(n)) c = "#6a4a7a";
+  else if (/coffee|mocha|latte/.test(n)) c = "#a97246";
+  if (!c) return "";
+  const spots = [[20,20],[28,18],[35,21],[24,24],[32,24],[38,17]];
+  return spots.slice(0, count).map((s, i) => '<circle cx="' + s[0] + '" cy="' + s[1] + '" r="' + (i ? 1.9 : 2.3) + '" fill="' + c + '"/>').join("");
+}
+function artSVG(name, catId){
+  const k = artKey(name, catId);
+  return '<svg viewBox="0 0 56 56" aria-hidden="true">' +
+    '<rect width="56" height="56" rx="14" fill="#fff6e6"/>' +
+    '<circle cx="46" cy="10" r="9" fill="#fff0d0"/>' + ART[k] + flavourDots(name) + '</svg>';
+}
+
 function renderMenu(){
   renderChips();
   const cat = MENU.find(c => c.id === activeCat) || MENU[0];
-  let html = '<div class="cathead"><h3>' + esc(cat.name) + '</h3><span>' + cat.groups.reduce((n,g)=>n+g.items.length,0) + ' items</span></div>';
+  let html = '<div class="cathead"><div><h3>' + esc(cat.name) + '</h3>' +
+    '<span>' + cat.groups.reduce((n,g)=>n+g.items.length,0) + ' items</span></div>' +
+    '<div class="catart">' + artSVG("", cat.id) + '</div></div>';
   cat.groups.forEach((g, gi) => {
     html += '<div class="sub">' + esc(g.name) + '</div><div class="list">';
     g.items.forEach((it, i) => {
@@ -613,6 +707,7 @@ function renderMenu(){
       const hasOpts = !!it[2];
       const from = hasOpts ? it[2][0][1] : it[1];
       html += '<div class="row" data-item="' + id + '">' +
+        '<div class="tile">' + artSVG(it[0], cat.id) + '</div>' +
         '<div class="nm">' + esc(it[0]) + (hasOpts ? '<span class="ds">' + it[2].map(o=>esc(o[0])).join(" / ") + '</span>' : '') + '</div>' +
         '<div class="pr">' + (hasOpts ? "from " : "") + money0(from) + '</div>' +
         '<button class="add" data-add="' + id + '" aria-label="Add">+</button></div>';
