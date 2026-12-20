@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12263f">
+<title>MANGO'S — QR order (demo)</title>
+<style>
+  :root{
+    --navy:#12263f;
+    --navy2:#1b3a5c;
+    --mango:#ffb020;
+    --mango-dk:#e58f00;
+    --teal:#17c3a2;
+    --cream:#f6f2ea;
+    --card:#ffffff;
+    --ink:#14263a;
+    --muted:#6b7c8f;
+    --line:#e6e1d7;
+    --green:#0f9d6a;
+    --red:#c0392b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:#dfe3e6;color:var(--ink);display:flex;justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{width:100%;max-width:440px;height:100dvh;display:flex;flex-direction:column;background:var(--cream);position:relative;overflow:hidden}
+
+  /* ---------- header ---------- */
+  header{
+    background:linear-gradient(150deg,#0f2036 0%,#16304d 62%,#1b3f5f 100%);
+    color:#fff;padding:12px 16px 12px;position:relative;z-index:5;
+    box-shadow:0 2px 12px rgba(8,20,34,.22);
+  }
+  .brand{display:flex;align-items:center;gap:11px;padding-right:78px}
+  .logo{width:46px;height:46px;border-radius:13px;flex:0 0 46px;background:#fff;display:grid;place-items:center;overflow:hidden}
+  .logo svg{width:34px;height:34px;display:block}
+  .who{min-width:0}
+  .kn{font-size:10.5px;letter-spacing:.6px;color:rgba(255,255,255,.72);margin:0 0 1px;font-weight:600}
+  .who h1{margin:0;font-size:19px;font-weight:800;letter-spacing:1.6px;line-height:1.1}
+  .tag{display:inline-block;margin-top:5px;background:var(--teal);color:#04241d;font-size:8.6px;font-weight:800;
+       letter-spacing:.9px;padding:3px 7px;border-radius:5px;text-transform:uppercase}
+  .gear,.own{
+    position:absolute;top:12px;width:34px;height:34px;border-radius:10px;
+    border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.10);
+    display:grid;place-items:center;color:#fff;font-size:14px;padding:0;line-height:1;cursor:pointer;
+  }
+  .gear{right:12px}
+  .own{right:54px;font-size:11px;font-weight:700;letter-spacing:.4px}
+  .addr{margin:9px 0 0;font-size:10.5px;line-height:1.45;color:rgba(255,255,255,.66)}
+  .demobadge{
+    display:inline-flex;align-items:center;gap:5px;margin-top:8px;background:rgba(255,176,32,.16);
+    border:1px solid rgba(255,176,32,.45);color:#ffd27a;font-size:9.5px;font-weight:700;
+    padding:3px 8px;border-radius:999px;letter-spacing:.3px;
+  }
+  .back{position:absolute;left:12px;top:14px;width:32px;height:32px;border-radius:50%;border:none;
+        background:rgba(255,255,255,.14);color:#fff;font-size:16px;line-height:1;display:none;place-items:center;cursor:pointer}
+  .back.on{display:grid}
+
+  /* ---------- views ---------- */
+  main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position:relative}
+  .view{display:none;padding-bottom:96px}
+  .view.on{display:block}
+  .pad{padding:14px 16px}
+
+  /* ---------- landing / scan ---------- */
+  .scanwrap{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:26px 20px 40px;text-align:center}
+  .scanframe{width:210px;height:210px;border-radius:22px;background:#fff;padding:12px;position:relative;
+             box-shadow:0 10px 30px rgba(18,38,63,.16);display:grid;place-items:center}
+  .scanframe img{width:100%;height:100%;display:block;border-radius:12px}
+  .scanframe .corner{position:absolute;width:26px;height:26px;border:3px solid var(--mango)}
+  .c1{top:-6px;left:-6px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}
+  .c2{top:-6px;right:-6px;border-left:0;border-bottom:0;border-radius:0 12px 0 0}
+  .c3{bottom:-6px;left:-6px;border-right:0;border-top:0;border-radius:0 0 0 12px}
+  .c4{bottom:-6px;right:-6px;border-left:0;border-top:0;border-radius:0 0 12px 0}
+  .scanline{position:absolute;left:12px;right:12px;height:2px;background:linear-gradient(90deg,transparent,var(--mango),transparent);
+            border-radius:2px;animation:scan 2.6s ease-in-out infinite;opacity:.85}
+  @keyframes scan{0%,100%{top:16px}50%{top:calc(100% - 18px)}}
+  .scanwrap h2{margin:22px 0 6px;font-size:17px;letter-spacing:.2px}
+  .scanwrap p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55;max-width:300px}
+  .btn{
+    border:none;border-radius:13px;padding:14px 18px;font-size:14.5px;font-weight:700;
+    background:var(--navy);color:#fff;width:100%;cursor:pointer;font-family:inherit;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.mango{background:linear-gradient(135deg,#ffb020,#ff9500);color:#3a2300}
+  .btn.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--line)}
+  .btn.sm{padding:10px 14px;font-size:12.5px;border-radius:10px;width:auto}
+  .btn[disabled]{opacity:.5;pointer-events:none}
+  .scanwrap .btn{margin-top:20px;max-width:300px}
+  .linkish{background:none;border:none;color:var(--mango-dk);font-weight:700;font-size:12px;text-decoration:underline;cursor:pointer;font-family:inherit;padding:6px}
+
+  /* ---------- menu ---------- */
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:11px 14px;background:#fff;border-bottom:1px solid var(--line);
+         position:sticky;top:0;z-index:4;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:11.5px;font-weight:650;
+        padding:7px 12px;border-radius:999px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .cathead{display:flex;align-items:baseline;justify-content:space-between;margin:20px 16px 8px}
+  .cathead h3{margin:0;font-size:14px;letter-spacing:.3px;text-transform:uppercase;color:var(--navy)}
+  .cathead span{font-size:10.5px;color:var(--muted)}
+  .sub{margin:14px 16px 6px;font-size:10.5px;font-weight:800;letter-spacing:1.1px;color:var(--mango-dk);text-transform:uppercase}
+  .list{background:#fff;margin:0 12px;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+  .row{display:flex;align-items:center;gap:10px;padding:12px 13px;border-bottom:1px solid #f1ece2;cursor:pointer}
+  .row:last-child{border-bottom:none}
+  .row:active{background:#fdfaf4}
+  .row .nm{flex:1;font-size:13.5px;font-weight:600;line-height:1.3}
+  .row .ds{display:block;font-size:10.5px;color:var(--muted);font-weight:500;margin-top:2px}
+  .row .pr{font-size:13.5px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums}
+  .row .add{width:29px;height:29px;border-radius:9px;border:1.5px solid var(--mango);background:#fff8e8;color:var(--mango-dk);
+            font-size:17px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;flex:0 0 29px}
+  .airow{display:flex;gap:8px;margin:12px 12px 0}
+  .aibtn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid var(--line);
+         border-radius:12px;padding:11px 8px;font-size:12px;font-weight:700;color:var(--navy);font-family:inherit;cursor:pointer}
+  .aibtn span{font-size:14px}
+  .footnote{margin:22px 16px 0;font-size:10.5px;line-height:1.6;color:var(--muted);text-align:center}
+
+  /* ---------- tab bar ---------- */
+  nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);
+      padding:7px 6px calc(7px + env(safe-area-inset-bottom));z-index:6}
+  nav button{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+             font-size:9.8px;font-weight:700;color:var(--muted);font-family:inherit;cursor:pointer;padding:4px 0;position:relative}
+  nav button.on{color:var(--navy)}
+  nav .ic{font-size:17px;line-height:1}
+  nav .cnt{position:absolute;top:-2px;right:calc(50% - 22px);background:var(--mango);color:#3a2300;font-size:9px;
+           font-weight:800;min-width:16px;height:16px;border-radius:9px;display:none;align-items:center;justify-content:center;padding:0 4px}
+  nav .cnt.on{display:flex}
+
+  /* ---------- sheet ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(10,20,32,.45);opacity:0;pointer-events:none;transition:opacity .18s;z-index:20}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:50%;transform:translate(-50%,102%);bottom:0;width:100%;max-width:440px;background:#fff;
+         border-radius:20px 20px 0 0;z-index:21;transition:transform .22s cubic-bezier(.2,.8,.3,1);
+         max-height:92dvh;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(10,20,32,.25)}
+  .sheet.on{transform:translate(-50%,0)}
+  .sheet .grab{width:38px;height:4px;border-radius:3px;background:#dcd6ca;margin:9px auto 0}
+  .sheet .sh{display:flex;align-items:flex-start;gap:10px;padding:12px 18px 10px;border-bottom:1px solid var(--line)}
+  .sheet .sh h3{margin:0;font-size:16px;line-height:1.25;flex:1}
+  .sheet .sh .x{border:none;background:#f2eee6;width:30px;height:30px;border-radius:50%;font-size:15px;color:#5b6b7c;cursor:pointer}
+  .sheet .body{padding:14px 18px 18px;overflow-y:auto}
+  .sheet .foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+  .optlabel{font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:14px 0 7px}
+  .optlabel:first-child{margin-top:0}
+  .pills{display:flex;flex-wrap:wrap;gap:7px}
+  .pill{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 11px;font-size:12.5px;
+        font-weight:650;color:var(--ink);font-family:inherit;cursor:pointer}
+  .pill.on{border-color:var(--navy);background:var(--navy);color:#fff}
+  .qty{display:flex;align-items:center;gap:12px;margin-top:6px}
+  .qty button{width:34px;height:34px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:18px;cursor:pointer}
+  .qty b{font-size:15px;min-width:20px;text-align:center}
+  .note{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:10px 11px;font-size:12.5px;
+        font-family:inherit;resize:none;min-height:56px;color:var(--ink)}
+  .hint{font-size:10.5px;color:var(--muted);line-height:1.5;margin:8px 0 0}
+  .totline{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;color:#42556a}
+  .totline b{font-variant-numeric:tabular-nums}
+  .totline.big{font-size:16px;font-weight:800;color:var(--navy);padding-top:8px;margin-top:4px;border-top:1px dashed var(--line)}
+
+  /* ---------- cart ---------- */
+  .cartwrap{padding:14px 12px 0}
+  .citem{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);
+         border-radius:13px;padding:11px 12px;margin-bottom:9px}
+  .citem .nm{flex:1;font-size:13px;font-weight:650;line-height:1.35}
+  .citem .op{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .citem .pr{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  .citem .qty{margin-top:7px;gap:8px}
+  .citem .qty button{width:26px;height:26px;font-size:14px;border-radius:8px}
+  .citem .qty b{font-size:12.5px}
+  .empty{text-align:center;padding:52px 26px;color:var(--muted);font-size:13px;line-height:1.6}
+  .empty .big{font-size:34px;display:block;margin-bottom:10px}
+  .bill{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin:12px 0}
+  .bill .bh{font-size:10.5px;font-weight:800;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
+  .paybox{background:#fff8e8;border:1px solid #f2dfae;border-radius:13px;padding:12px 13px;margin:12px 0}
+  .paybox b{display:block;font-size:12.5px;margin-bottom:4px;color:#7a5400}
+  .paybox p{margin:0;font-size:11px;line-height:1.55;color:#8a6a2a}
+
+  /* ---------- order / token ---------- */
+  .tokenbox{background:linear-gradient(160deg,#12263f,#1d4568);color:#fff;border-radius:18px;padding:20px;text-align:center;margin:14px 12px}
+  .tokenbox .lb{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  .tokenbox .tk{font-size:64px;font-weight:800;line-height:1;margin:6px 0 2px;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .tokenbox .st{display:inline-block;margin-top:10px;font-size:11px;font-weight:800;letter-spacing:.6px;
+                padding:5px 12px;border-radius:999px;text-transform:uppercase}
+  .st.new{background:#ffd27a;color:#4a3200}
+  .st.ready{background:#5cf0b4;color:#04291f}
+  .st.collected{background:rgba(255,255,255,.18);color:#fff}
+  .tokenbox .bn{font-size:10.5px;color:rgba(255,255,255,.55);margin-top:9px}
+  .statusnote{margin:0 12px;font-size:11.5px;line-height:1.6;color:var(--muted);text-align:center}
+
+  /* ---------- owner ---------- */
+  .ownerbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+  .live{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--green)}
+  .live .d{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(15,157,106,.15)}
+  .warn{background:#fff4f2;border:1px solid #f3cfc8;color:#8a3226;font-size:10.5px;line-height:1.55;border-radius:10px;padding:9px 11px;margin:10px 12px 0}
+  .ocard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin:10px 12px 0}
+  .ocard.new{border-color:#f0c14b;box-shadow:0 2px 12px rgba(240,193,75,.18)}
+  .ohead{display:flex;align-items:center;gap:10px}
+  .otok{font-size:22px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums;min-width:52px}
+  .ohead .meta{flex:1;font-size:10.5px;color:var(--muted);line-height:1.45}
+  .ohead .st{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:4px 8px;border-radius:6px}
+  .oitems{margin:9px 0 0;font-size:12px;line-height:1.6;color:#33475c}
+  .onote{margin:7px 0 0;font-size:11px;background:#fff8e8;border-radius:8px;padding:7px 9px;color:#7a5400}
+  .ofoot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
+  .ofoot .amt{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  .oact{border:none;border-radius:9px;padding:8px 12px;font-size:11.5px;font-weight:800;font-family:inherit;cursor:pointer;
+        background:var(--navy);color:#fff}
+  .oact.rdy{background:var(--green)}
+  .oact.gray{background:#eceff2;color:#5b6b7c}
+
+  /* ---------- settings / ai ---------- */
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+  .fld input,.fld select{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font-size:13px;font-family:inherit;color:var(--ink);background:#fff}
+  .fld .sub{font-size:10px;color:var(--muted);margin:5px 0 0;line-height:1.5}
+  .okline{font-size:11px;color:var(--green);margin-top:6px;line-height:1.5}
+  .errline{font-size:11px;color:var(--red);margin-top:6px;line-height:1.5}
+  .aiout{font-size:13px;line-height:1.65;white-space:pre-wrap;min-height:40px}
+  .aiout .item{color:var(--navy);font-weight:800}
+  .poprow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f1ece2;font-size:12.5px}
+  .poprow:last-child{border-bottom:none}
+  .poprow .rank{width:20px;font-weight:800;color:var(--mango-dk);font-size:12px}
+  .poprow .nm{flex:1;font-weight:650}
+  .poprow .ct{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .poprow .pr{font-weight:800;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+  .toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);background:#12263f;color:#fff;
+         font-size:12px;font-weight:600;padding:10px 15px;border-radius:11px;opacity:0;pointer-events:none;
+         transition:all .22s;z-index:40;max-width:330px;text-align:center;line-height:1.4}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.up{bottom:auto;top:14px;transform:translate(-50%,-20px)}
+  .toast.up.on{transform:translate(-50%,0)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
+        border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .live.demo{background:#fff3d6;color:#8a5a00}
+  .live.demo .d{background:#e39b00}
+  .oitems .op{display:block;font-weight:600;font-size:11px;color:#6b7c8f}
+  nav .ic svg{width:20px;height:20px;display:block}
+  .aibtn .aic svg{width:15px;height:15px;display:block}
+  .aibtn .aic{display:flex;color:var(--mango-dk)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="back" id="back" aria-label="Back">&#8249;</button>
+    <div class="brand">
+      <div class="logo" id="logo">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="26" r="13" fill="#ffb020"/>
+          <path d="M24 13c0-4 3-6 7-6-1 4-3 6-7 6z" fill="#17c3a2"/>
+          <circle cx="19" cy="24" r="1.7" fill="#12263f"/>
+          <circle cx="29" cy="24" r="1.7" fill="#12263f"/>
+          <path d="M19 30c2 2 8 2 10 0" stroke="#12263f" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="who">
+        <p class="kn">ಮಾಂಗೋಸ್</p>
+        <h1>MANGO'S</h1>
+        <span class="tag">Ice creams, waffles &amp; shakes</span>
+      </div>
+    </div>
+    <button class="own" id="ownBtn">OWNER</button>
+    <button class="gear" id="gear" aria-label="Settings">&#9881;</button>
+    <p class="addr">#5, Deeksha Arcade, 2nd Cross, Chanukya Layout, Nagawara, Bengaluru 560045</p>
+    <span class="demobadge">Demo build by Darshan &middot; not MANGO'S official app</span>
+  </header>
+
+  <main id="main">
+    <section class="view on" id="v-scan">
+      <div class="scanwrap">
+        <div class="scanframe" id="qrBox">
+          <img id="qrImg" alt="QR code for this demo" style="display:none">
+          <div id="qrPh" style="text-align:center;color:#6b7c8f;font-size:11px;line-height:1.5;padding:10px">QR code<br>goes here</div>
+          <span class="corner c1"></span><span class="corner c2"></span>
+          <span class="corner c3"></span><span class="corner c4"></span>
+          <span class="scanline"></span>
+        </div>
+        <h2>Scan the QR at the counter</h2>
+        <p>No queue, no shouting your order twice. Pick what you want, pay at the counter, get a token number and wait for your number to be called.</p>
+        <button class="btn mango" id="startBtn">Open the menu</button>
+        <button class="linkish" id="showQrBtn">Show the counter QR</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-menu">
+      <div class="chips" id="chips"></div>
+      <div class="airow">
+        <button class="aibtn" id="aiHelp"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18.5 9l-4.8 1.4L12 15l-1.7-4.6L5.5 9l4.8-1.4L12 3z"/><path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8L18 16z"/></svg></span>Help me choose</button>
+        <button class="aibtn" id="aiPop"><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3s4.5 4 4.5 8a4.5 4.5 0 0 1-9 0c0-1.4.6-2.6 1.3-3.6"/><path d="M12 21a5 5 0 0 0 5-5c0-2-1-3.5-2.2-4.7"/></svg></span>What's popular</button>
+      </div>
+      <div id="menuBody"></div>
+      <p class="footnote">Menu copied from the shop's own boards on 14 Dec 2026. Prices are the board prices, before 5% GST, which is added at the bill just like their counter does.</p>
+    </section>
+
+    <section class="view" id="v-cart"></section>
+    <section class="view" id="v-order"></section>
+    <section class="view" id="v-owner"></section>
+  </main>
+
+  <nav id="tabs">
+    <button data-v="scan" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 12h8"/></svg></span>Scan</button>
+    <button data-v="menu"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>Menu</button>
+    <button data-v="cart"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 8h12l-1 11a2 2 0 0 1-2 1.8H9A2 2 0 0 1 7 19L6 8z"/><path d="M9.5 8V6.5a2.5 2.5 0 0 1 5 0V8"/></svg></span>Cart<span class="cnt" id="cartCnt">0</span></button>
+    <button data-v="order"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3 9V6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V9a3 3 0 0 0 0 6v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V15a3 3 0 0 0 0-6z"/><path d="M14 5v14" stroke-dasharray="2 2.6"/></svg></span>My order</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="sh"><h3 id="sheetTitle">Item</h3><button class="x" id="sheetX">&#10005;</button></div>
+  <div class="body" id="sheetBody"></div>
+  <div class="foot" id="sheetFoot"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------------------------------------------------------
+   MENU - copied item by item off MANGO'S boards, 14 Dec 2026.
+   Nothing added, nothing guessed. Illegible items are left out.
+   --------------------------------------------------------------- */
+const SHOP = {
+  name: "MANGO'S",
+  tag: "Ice creams, waffles & shakes",
+  branch: "MANGOS - Nagwara",
+  address: "#5, Deeksha Arcade, 2nd Cross, Chanukya Layout, Nagawara, A.C post, Bengaluru-560045"
+};
+
+const FREE_PREF = {
+  dessert: ["No nuts", "Less sweet", "Serve in a cup"],
+  drink:   ["No ice", "Less sugar", "Extra thick"],
+  bite:    ["No onion", "Less spicy", "No mayo"]
+};
+
+/* [name, price, options?] - options are [label, price] pairs printed on the board */
+const MENU = [
+  { id:"sundaes", name:"Sundaes", groups:[
+    { name:"Best sellers", prefs:"dessert", items:[
+      ["DBC",159],["Royal Gudbud",149],["Hazelnut Fudge",139],["Kulfi Dry Fruit",139],
+      ["Nutella Fudge",149],["Nutella DBC",179]]},
+    { name:"Classics", prefs:"dessert", items:[
+      ["Fig & Honey",149],["Dry Fruit Sundae",149],["Caramel Sundae",110],["Mango Punch",129],
+      ["Roasted Almond",159],["Lychee Sundae",149]]},
+    { name:"Egyptian Ashtota", prefs:"dessert", items:[["Biscoff",149],["Pistachio Sundae",149]]},
+    { name:"Mini sundaes", prefs:"dessert", items:[
+      ["Hot Chocolate Fudge",70],["Brownie with Ice Cream",80],["Cookie and Cream",199]]},
+    { name:"Also on this board", prefs:"dessert", items:[
+      ["Sizzling Brownie",109,[["Regular",109],["Sizzling",149]]]]}
+  ]},
+  { id:"egyptian", name:"Egyptian desserts", groups:[
+    { name:"Kunafa", prefs:"dessert", items:[
+      ["Biscoff Kunafa",220],["Pistachio Kunafa",220],["Nutella Kunafa",220],
+      ["Nutella Pistachio Kunafa",220],["Biscoff Pistachio Kunafa",220],
+      ["Kunafa Overload",199],["DBC Kunafa",210]]},
+    { name:"Kunafa shakes", prefs:"drink", items:[
+      ["Cashew Kunafa Shake",129],["Nutella Kunafa Shake",129]]},
+    { name:"Koushri", prefs:"dessert", items:[
+      ["Pistachio Koushri",230],["Nutella Koushri",230],["Biscoff Koushri",230],["Nutella Pistachio Koushri",230]]},
+    { name:"Qashtuta", prefs:"dessert", items:[
+      ["Mango Qashtuta",259],["Banana Qashtuta",259],["Mango Banana Qashtuta",259]]}
+  ]},
+  { id:"waffles", name:"Waffles", groups:[
+    { name:"Waffle sundaes", prefs:"dessert", items:[
+      ["Cream Waffle Sundae",89],["Oreo Waffle Sundae",89],["Caramel Waffle Sundae",89],
+      ["Hazelnut Waffle Sundae",89],["Biscoff Waffle Sundae",109],["Nutella Waffle Sundae",119],
+      ["Nutella Brownie Waffle",149]]},
+    { name:"Classic waffles", prefs:"dessert", items:[
+      ["Cream Waffle",60],["Hazelnut Waffle",79],["Biscoff Waffle",99],["Nutella Waffle",99],["Pistachio Waffle",99]]},
+    { name:"Waffle mini", prefs:"dessert", items:[
+      ["Chocolate",49],["Caramel",49],["Hazelnut",59],["Nutella",79]]}
+  ]},
+  { id:"bites", name:"Bites", groups:[
+    { name:"Burgers", prefs:"bite", items:[["Veg Burger",89],["Veg Cheese Burger",109]]},
+    { name:"Sandwich", prefs:"bite", items:[["Corn Cheese",89],["Veg Cheese",89]]},
+    { name:"Fries", prefs:"bite", items:[
+      ["Classic French Fries",89],["Peri Peri French Fries",89],["Peri Peri Cheese Fries",109],["Chilli Cheese Fries",119]]}
+  ]},
+  { id:"choc", name:"Chocolate shakes", groups:[
+    { name:"Chocolate shakes", prefs:"drink", items:[
+      ["Belgian Chocolate",69],["Oreo Shake",69],["Caramel Chocolate",69],["Hazelnut Shake",90],
+      ["Brownie Shake",90],["Chocolate Overload",99],["Nutella Shake",120]]}
+  ]},
+  { id:"coffee", name:"Cold coffee", groups:[
+    { name:"Cold coffee", prefs:"drink", items:[
+      ["Hard Rock Coffee",69],["Coffee on the Rocks",69],["Mocha Coffee",79],["Caramel Coffee",79]]}
+  ]},
+  { id:"shakes", name:"Classic shakes", groups:[
+    { name:"Classic shakes", prefs:"drink", items:[
+      ["Banana",59],["Very Berry Strawberry",69],["Banana Chocolate",69],["Chickoo",69],["Apple",69],
+      ["Mango",69],["Avocado",79],["Peanut Banana",69],["Natural Protein",79],["Tender Coconut",89],
+      ["Custard Apple",89],["Dry Fruits Shake",89],["Mango Avocado",99],["Vanilla Shake",59],["Butterscotch Shake",59]]}
+  ]},
+  { id:"juice", name:"Fresh juice", groups:[
+    { name:"Fresh juice", prefs:"drink", items:[
+      ["Fresh Lime",39],["Lime Soda",49],["Mint Lime",49],["Mint Lime Soda",49],["Ginger Mint Lime",49],
+      ["Watermelon",49],["Pineapple",49],["Mosambi",59],["Orange",59],["Mango",59],["Pomegranate",79]]}
+  ]},
+  { id:"boba", name:"Boba", groups:[
+    { name:"Boba mojito", prefs:"drink", items:[
+      ["Mango",99],["Strawberry",99],["Passion Fruit",99],["Blueberry",99]]},
+    { name:"Boba slush", prefs:"drink", items:[
+      ["Pink Guava",69,[["With boba",69],["Without boba",49]]],
+      ["Kala Khatta",69,[["With boba",69],["Without boba",49]]],
+      ["Blue Freeze",69,[["With boba",69],["Without boba",49]]],
+      ["Berry Spice",69,[["With boba",69],["Without boba",49]]],
+      ["Passion Fruit",69,[["With boba",69],["Without boba",49]]]]}
+  ]},
+  { id:"icshake", name:"Ice cream shakes", groups:[
+    { name:"Ice cream shakes", prefs:"drink", items:[
+      ["Caramel Vanilla",90],["Mango",90],["Strawberry",90],["Butterscotch",90],["Chocolate",90],["Black Currant",90]]}
+  ]},
+  { id:"scoops", name:"Kulfi & scoops", groups:[
+    { name:"Kulfi", prefs:null, items:[["Malai Kulfi",39],["Pista Kulfi",39]]},
+    { name:"Scoops (per scoop)", prefs:null, items:[
+      ["Vanilla",49],["Strawberry",49],["Mango",59],["Chocolate",59],["Butterscotch",59],
+      ["Black Currant",59],["Pistachio",59],["Fig n Honey",69],["Kesar Pista",69]]}
+  ]}
+];
+
+/* flattened catalogue, ids like sundaes-b1-3 */
+const ITEMS = {};
+MENU.forEach(c => c.groups.forEach((g, gi) => g.items.forEach((it, i) => {
+  const id = c.id + "-" + gi + "-" + i;
+  ITEMS[id] = { id:id, n:it[0], p:it[1], opts:it[2] || null, cat:c.name, group:g.name, prefs:g.prefs || null };
+})));
+
+/* ================= storage ================= */
+const store = {
+  mem:{},
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return Object.prototype.hasOwnProperty.call(this.mem,k) ? this.mem[k] : null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ this.mem[k]=v; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){ delete this.mem[k]; } }
+};
+
+/* the demo's own Supabase project and publishable key (safe to show: it is public by design) */
+const SB_DEFAULT = { url: "", key: "" };
+/* the QR that sits on the counter. Filled with this demo's own link. */
+const QR_SRC = "";
+
+function sbConfig(){
+  const u = String(store.get("mg_sb_url") || SB_DEFAULT.url || "").trim().replace(/\/+$/,"");
+  const k = String(store.get("mg_sb_key") || SB_DEFAULT.key || "").trim();
+  return (u && k) ? {url:u, key:k} : null;
+}
+/* demo mode: no Supabase project set, so orders live in this browser only */
+function isDemo(){ return !sbConfig(); }
+function localOrders(){
+  try{ const a = JSON.parse(store.get("mg_orders") || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+}
+function localOrdersSave(a){ store.set("mg_orders", JSON.stringify(a.slice(0,300))); }
+function localNextToken(){
+  const d = new Date(); d.setHours(0,0,0,0); const t0 = d.getTime();
+  return localOrders().filter(o => new Date(o.created_at).getTime() >= t0)
+    .reduce((m,o) => Math.max(m, Number(o.token) || 0), 0) + 1;
+}
+function localSetStatus(id, status){
+  const a = localOrders(); const o = a.find(x => String(x.id) === String(id));
+  if (o){ o.status = status; localOrdersSave(a); }
+}
+function modeLabel(){ return isDemo() ? "Demo mode" : "Connected"; }
+
+function groqKey(){ return String(store.get("mg_groq_key") || "").trim(); }
+function hasGroq(){ return /^gsk_/i.test(groqKey()); }
+
+/* ================= bits ================= */
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function money(n){ return "\u20B9" + (Math.round(n*100)/100).toFixed(2); }
+function money0(n){ return "\u20B9" + Math.round(n); }
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg;
+  t.classList.toggle("up", !!($("sheet") && $("sheet").classList.contains("on")));
+  t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 2600);
+}
+
+/* the shop's own bill: prices are before tax, CGST 2.5% + SGST 2.5%, then round off to the rupee.
+   Checked against their receipt of 14/12/26: Malai Kulfi 39.00 -> 0.98 + 0.98 -> 41.00 (round off +0.04). */
+function bill(lines){
+  const sub = lines.reduce((s,l) => s + l.price * l.qty, 0);
+  const cgst = Math.round(sub * 0.025 * 100) / 100;
+  const sgst = cgst;
+  const gross = Math.round((sub + cgst + sgst) * 100) / 100;
+  const total = Math.round(gross);
+  const roundoff = Math.round((total - gross) * 100) / 100;
+  return { sub:sub, cgst:cgst, sgst:sgst, roundoff:roundoff, total:total };
+}
+function billHTML(b){
+  return '<div class="totline"><span>Sub total</span><b>' + money(b.sub) + '</b></div>' +
+    '<div class="totline"><span>CGST @ 2.5%</span><b>' + money(b.cgst) + '</b></div>' +
+    '<div class="totline"><span>SGST @ 2.5%</span><b>' + money(b.sgst) + '</b></div>' +
+    '<div class="totline"><span>Round off</span><b>' + (b.roundoff >= 0 ? "+" : "") + money(b.roundoff).replace("\u20B9","\u20B9") + '</b></div>' +
+    '<div class="totline big"><span>Grand total</span><b>' + money0(b.total) + '</b></div>';
+}
+
+/* ================= supabase ================= */
+async function sbFetch(path, opts){
+  const cfg = sbConfig();
+  if (!cfg) return {error:{status:0, body:"no project set"}};
+  const o = opts || {};
+  const headers = Object.assign({"apikey":cfg.key, "Content-Type":"application/json"}, o.headers || {});
+  if (o.auth !== false) headers["Authorization"] = "Bearer " + cfg.key;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try{
+    const res = await fetch(cfg.url + "/rest/v1/" + path, {
+      method: o.method || "GET",
+      headers: headers,
+      body: o.body ? JSON.stringify(o.body) : undefined,
+      signal: ctrl.signal
+    });
+    const text = await res.text();
+    if (!res.ok) return {error:{status:res.status, body:String(text).slice(0,240)}};
+    let data = null;
+    try{ data = text ? JSON.parse(text) : null; }catch(e){ data = null; }
+    return {data:data};
+  }catch(e){
+    return {error:{status:0, body:String((e && e.name) || e)}};
+  }finally{ clearTimeout(timer); }
+}
+function sbErrText(err, what){
+  what = what || "the order list";
+  if (!err) return "That did not go through.";
+  if (err.status === 0) return "Could not reach " + what + ". Check the connection and try again.";
+  if (err.status === 401 || err.status === 403) return "The Supabase key refused this (" + err.status + "). The key is wrong, or the policy for this action is missing.";
+  if (err.status === 404) return "The orders table was not found (404). The SQL has not been run in that Supabase project yet.";
+  if (err.status === 400 || err.status === 409) return "The orders table rejected this (" + err.status + "). Its columns do not match the SQL.";
+  return "That did not go through (" + err.status + ").";
+}
+
+/* ================= views / nav ================= */
+let VIEW = "scan";
+function show(v){
+  VIEW = v;
+  closeSheet();
+  ["scan","menu","cart","order","owner"].forEach(x => {
+    const el = $("v-" + x); if (el) el.classList.toggle("on", x === v);
+  });
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  $("tabs").style.display = (v === "owner") ? "none" : "flex";
+  $("back").classList.toggle("on", v === "owner");
+  if (v === "menu") renderMenu();
+  if (v === "cart") renderCart();
+  if (v === "order") renderOrder();
+  if (v === "owner") { renderOwner(); startOwnerPoll(); } else { stopOwnerPoll(); }
+  $("main").scrollTop = 0;
+}
+
+/* ================= menu ================= */
+let activeCat = MENU[0].id;
+function renderChips(){
+  $("chips").innerHTML = MENU.map(c =>
+    '<button class="chip' + (c.id === activeCat ? " on" : "") + '" data-cat="' + c.id + '">' + esc(c.name) + '</button>'
+  ).join("");
+  $("chips").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    activeCat = b.dataset.cat;
+    renderChips(); renderMenu();
+  });
+}
+function renderMenu(){
+  renderChips();
+  const cat = MENU.find(c => c.id === activeCat) || MENU[0];
+  let html = '<div class="cathead"><h3>' + esc(cat.name) + '</h3><span>' + cat.groups.reduce((n,g)=>n+g.items.length,0) + ' items</span></div>';
+  cat.groups.forEach((g, gi) => {
+    html += '<div class="sub">' + esc(g.name) + '</div><div class="list">';
+    g.items.forEach((it, i) => {
+      const id = cat.id + "-" + gi + "-" + i;
+      const hasOpts = !!it[2];
+      const from = hasOpts ? it[2][0][1] : it[1];
+      html += '<div class="row" data-item="' + id + '">' +
+        '<div class="nm">' + esc(it[0]) + (hasOpts ? '<span class="ds">' + it[2].map(o=>esc(o[0])).join(" / ") + '</span>' : '') + '</div>' +
+        '<div class="pr">' + (hasOpts ? "from " : "") + money0(from) + '</div>' +
+        '<button class="add" data-add="' + id + '" aria-label="Add">+</button></div>';
+    });
+    html += '</div>';
+  });
+  $("menuBody").innerHTML = html;
+  $("menuBody").querySelectorAll(".row").forEach(r => r.onclick = (e) => {
+    if (e.target.dataset.add) return;
+    openItem(r.dataset.item);
+  });
+  $("menuBody").querySelectorAll(".add").forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const it = ITEMS[b.dataset.add];
+    if (it.opts) { openItem(it.id); return; }
+    addToCart(it.id, null, [], 1);
+  });
+}
+
+/* ================= item sheet ================= */
+let sheetState = null;
+function openSheet(title, bodyHTML, footHTML){
+  $("sheetTitle").innerHTML = title;
+  $("sheetBody").innerHTML = bodyHTML;
+  $("sheetFoot").innerHTML = footHTML || "";
+  $("sheet").classList.add("on"); $("scrim").classList.add("on");
+}
+function closeSheet(){
+  $("sheet").classList.remove("on"); $("scrim").classList.remove("on"); sheetState = null;
+}
+function openItem(id){
+  const it = ITEMS[id];
+  sheetState = { id:id, opt: it.opts ? 0 : null, prefs: [], qty: 1 };
+  const prefs = it.prefs ? FREE_PREF[it.prefs] : [];
+  let body = "";
+  if (it.opts){
+    body += '<div class="optlabel">Choose one</div><div class="pills">' +
+      it.opts.map((o,i) => '<button class="pill' + (i===0?" on":"") + '" data-opt="' + i + '">' + esc(o[0]) + ' &middot; ' + money0(o[1]) + '</button>').join("") + '</div>';
+  }
+  if (prefs.length){
+    body += '<div class="optlabel">Any preference? (no extra charge)</div><div class="pills">' +
+      prefs.map((p,i) => '<button class="pill" data-pref="' + i + '">' + esc(p) + '</button>').join("") + '</div>';
+  }
+  body += '<div class="optlabel">How many</div><div class="qty"><button data-q="-1">&#8722;</button><b id="iq">1</b><button data-q="1">+</button></div>';
+  body += '<p class="hint">This is a demo. Nothing is charged here: you pay at the counter, same as now.</p>';
+  const price = it.opts ? it.opts[0][1] : it.p;
+  openSheet(esc(it.n), body, '<button class="btn mango" id="addBtn">Add to cart &middot; ' + money0(price) + '</button>');
+  const redraw = () => {
+    const p = sheetState.opt === null ? it.p : it.opts[sheetState.opt][1];
+    $("addBtn").innerHTML = "Add to cart &middot; " + money0(p * sheetState.qty);
+  };
+  $("sheetBody").querySelectorAll("[data-opt]").forEach(b => b.onclick = () => {
+    sheetState.opt = +b.dataset.opt;
+    $("sheetBody").querySelectorAll("[data-opt]").forEach(x => x.classList.toggle("on", x === b));
+    redraw();
+  });
+  $("sheetBody").querySelectorAll("[data-pref]").forEach(b => b.onclick = () => {
+    const p = prefs[+b.dataset.pref];
+    const i = sheetState.prefs.indexOf(p);
+    if (i < 0) sheetState.prefs.push(p); else sheetState.prefs.splice(i,1);
+    b.classList.toggle("on", i < 0);
+  });
+  $("sheetBody").querySelectorAll("[data-q]").forEach(b => b.onclick = () => {
+    sheetState.qty = Math.max(1, Math.min(20, sheetState.qty + (+b.dataset.q)));
+    $("iq").textContent = sheetState.qty; redraw();
+  });
+  $("addBtn").onclick = () => {
+    const optLabel = it.opts ? it.opts[sheetState.opt][0] : null;
+    addToCart(it.id, optLabel, sheetState.prefs.slice(), sheetState.qty);
+    closeSheet();
+    toast(it.n + " added");
+  };
+}
+
+/* ================= cart ================= */
+let CART = [];
+function loadCart(){ try{ CART = JSON.parse(store.get("mg_cart") || "[]") || []; }catch(e){ CART = []; } }
+function saveCart(){ store.set("mg_cart", JSON.stringify(CART)); paintCartCount(); }
+function paintCartCount(){
+  const n = CART.reduce((s,l) => s + l.qty, 0);
+  const el = $("cartCnt"); el.textContent = n; el.classList.toggle("on", n > 0);
+}
+function linePrice(l){
+  const it = ITEMS[l.id];
+  if (!it) return 0;
+  if (l.opt && it.opts){ const o = it.opts.find(x => x[0] === l.opt); if (o) return o[1]; }
+  return it.p;
+}
+function addToCart(id, opt, prefs, qty){
+  const it = ITEMS[id];
+  const key = id + "|" + (opt || "");
+  const ex = CART.find(l => l.key === key);
+  if (ex){ ex.qty = Math.min(20, ex.qty + qty); ex.prefs = prefs && prefs.length ? prefs : ex.prefs; }
+  else CART.push({ key:key, id:id, name:it.n, opt:opt || null, prefs:prefs || [], qty:qty });
+  saveCart();
+}
+function renderCart(){
+  const el = $("v-cart");
+  if (!CART.length){
+    el.innerHTML = '<div class="empty">Your cart is empty.<br>Pick something from the menu and it will show up here.</div>';
+    return;
+  }
+  const lines = CART.map(l => ({price:linePrice(l), qty:l.qty}));
+  const b = bill(lines);
+  let html = '<div class="cartwrap">';
+  CART.forEach((l, i) => {
+    const p = linePrice(l);
+    const sub = [l.opt, (l.prefs||[]).join(", ")].filter(Boolean).join(" &middot; ");
+    html += '<div class="citem"><div class="nm">' + esc(l.name) +
+      (sub ? '<span class="op">' + esc(l.opt || "") + (l.opt && l.prefs.length ? " &middot; " : "") + esc((l.prefs||[]).join(", ")) + '</span>' : '') +
+      '<div class="qty"><button data-dec="' + i + '">&#8722;</button><b>' + l.qty + '</b><button data-inc="' + i + '">+</button></div></div>' +
+      '<div class="pr">' + money0(p * l.qty) + '</div></div>';
+  });
+  html += '<div class="bill"><div class="bh">Bill &middot; before tax</div>' + billHTML(b) + '</div>';
+  html += '<div class="paybox"><b>Pay at the counter</b><p>This demo takes no money and has no payment gateway. You pay at the counter by UPI or cash, exactly like now. Your token number comes next.</p></div>';
+  html += '<button class="btn mango" id="placeBtn">Place order &amp; get token</button>';
+  html += '<button class="linkish" id="clearBtn" style="display:block;margin:6px auto 0">Clear cart</button>';
+  html += '<p class="footnote">Tax is added the way MANGO\'S own bill does it: 5% GST split CGST 2.5% + SGST 2.5%, then rounded to the rupee.</p>';
+  html += '</div>';
+  el.innerHTML = html;
+  el.querySelectorAll("[data-inc]").forEach(x => x.onclick = () => { CART[+x.dataset.inc].qty = Math.min(20, CART[+x.dataset.inc].qty + 1); saveCart(); renderCart(); });
+  el.querySelectorAll("[data-dec]").forEach(x => x.onclick = () => {
+    const i = +x.dataset.dec; CART[i].qty--; if (CART[i].qty <= 0) CART.splice(i,1); saveCart(); renderCart();
+  });
+  $("clearBtn").onclick = () => { CART = []; saveCart(); renderCart(); };
+  $("placeBtn").onclick = payStep;
+}
+
+/* ================= placing an order ================= */
+function payStep(){
+  if (!CART.length) return;
+  const b = bill(CART.map(l => ({price:linePrice(l), qty:l.qty})));
+  const where = isDemo()
+    ? '<b>Demo mode &middot; ' + money0(b.total) + '</b><p>This build is not connected to an order list, so the order is saved in this browser only. The counter screen on this same phone or tablet shows it. Nothing is sent anywhere.</p>'
+    : '<b>Pay at the counter &middot; ' + money0(b.total) + '</b><p>No money is taken in this demo and no payment gateway is connected. Show this token at the counter and pay there by UPI or cash, the way MANGO\'S already works.</p>';
+  openSheet("Confirm your order",
+    '<div class="bill"><div class="bh">' + CART.reduce((s,l)=>s+l.qty,0) + ' item(s)</div>' + billHTML(b) + '</div>' +
+    '<div class="paybox">' + where + '</div>' +
+    '<div class="fld"><label>Note for the counter (optional)</label><input id="ordNote" placeholder="e.g. less sugar, no nuts" maxlength="120"></div>',
+    '<button class="btn mango" id="confirmBtn">Confirm order</button>');
+  $("confirmBtn").onclick = () => placeOrder();
+}
+
+async function nextToken(){
+  const d = new Date(); d.setHours(0,0,0,0);
+  const iso = encodeURIComponent(d.toISOString());
+  const r = await sbFetch("orders?select=token&created_at=gte." + iso + "&order=token.desc&limit=1");
+  if (r.error) return {error:r.error};
+  const last = (r.data && r.data.length) ? Number(r.data[0].token) : 0;
+  return {token: (isFinite(last) ? last : 0) + 1};
+}
+
+async function placeOrder(){
+  const noteEl = $("ordNote");
+  const note = noteEl ? noteEl.value.trim().slice(0,120) : "";
+  const b = bill(CART.map(l => ({price:linePrice(l), qty:l.qty})));
+  const items = CART.map(l => ({ name:l.name, qty:l.qty, price:linePrice(l), opt:l.opt || null, prefs:l.prefs || [] }));
+
+  /* demo mode: saved in this browser, no network, no pretending */
+  if (isDemo()){
+    const token = localNextToken();
+    const order = {
+      id: "local-" + Date.now(), created_at: new Date().toISOString(), token: token,
+      items: items, total: b.total, status: "new", note: note || null, local: true
+    };
+    const all = localOrders(); all.unshift(order); localOrdersSave(all);
+    store.set("mg_order", JSON.stringify(order));
+    CART = []; saveCart(); closeSheet(); show("order");
+    toast("Order " + token + " saved on this device");
+    return;
+  }
+
+  $("confirmBtn").innerHTML = '<span class="spin"></span>Sending to the counter';
+  $("confirmBtn").disabled = true;
+  const t = await nextToken();
+  if (t.error){
+    openSheet("Could not get a token",
+      '<p class="hint" style="font-size:12.5px">' + esc(sbErrText(t.error, "the order list")) + '</p>' +
+      '<p class="hint" style="font-size:12.5px">No order was placed, so no token was given.</p>',
+      '<button class="btn" id="retryBtn">Try again</button>');
+    $("retryBtn").onclick = () => { closeSheet(); payStep(); };
+    return;
+  }
+  const payload = { token:t.token, items:items, total:b.total, status:"new", note:note || null };
+  const r = await sbFetch("orders", { method:"POST", body:payload, headers:{"Prefer":"return=representation"} });
+  if (r.error){
+    openSheet("Order not placed",
+      '<p class="hint" style="font-size:12.5px">' + esc(sbErrText(r.error, "the order list")) + '</p>' +
+      '<p class="hint" style="font-size:12.5px">Nothing was saved and no token was given, so please do not treat this as placed. Your cart is still here.</p>',
+      '<button class="btn" id="retryBtn2">Try again</button>');
+    $("retryBtn2").onclick = () => { closeSheet(); payStep(); };
+    return;
+  }
+  const row = (r.data && r.data[0]) ? r.data[0] : null;
+  const order = {
+    id: row ? row.id : null, token: t.token, items:items, total:b.total, note:note,
+    status:"new", at:Date.now()
+  };
+  store.set("mg_order", JSON.stringify(order));
+  CART = []; saveCart(); closeSheet(); show("order");
+}
+
+/* ================= my order ================= */
+let orderTimer = null;
+function renderOrder(){
+  const el = $("v-order");
+  let o = null;
+  try{ o = JSON.parse(store.get("mg_order") || "null"); }catch(e){ o = null; }
+  if (!o){
+    el.innerHTML = '<div class="empty">No order yet.<br>Place one from the menu and your token number shows here.</div>';
+    return;
+  }
+  const b = bill(o.items.map(i => ({price:i.price, qty:i.qty})));
+  const st = o.status || "new";
+  const stText = st === "ready" ? "Ready - collect at the counter" : st === "collected" ? "Collected" : "Being made";
+  let html = '<div class="tokenbox">' +
+    '<div class="lb">' + (o.token ? "Token number" : "Demo order, not saved") + '</div>' +
+    '<div class="tk">' + (o.token ? o.token : "&ndash;") + '</div>' +
+    '<span class="st ' + st + '">' + stText + '</span>' +
+    (o.token ? '<div class="bn">Bill No. ' + o.token + ' &middot; ' + SHOP.branch + '</div>' : '') +
+    '</div>';
+  if (o.local){
+    html += '<p class="statusnote" style="color:#7a4a00;background:#fff8e8;border-radius:10px;padding:9px 11px;margin:0 12px">Demo mode: this order is saved in this browser only. The counter screen on this same phone or tablet shows it. Add your Supabase project in settings to keep orders properly.</p>';
+  } else {
+    html += '<p class="statusnote">Keep this screen open. It updates by itself when the counter marks your order ready.</p>';
+  }
+  html += '<div class="cartwrap">';
+  o.items.forEach(i => {
+    const sub = [i.opt, (i.prefs||[]).join(", ")].filter(Boolean).join(" \u00b7 ");
+    html += '<div class="citem"><div class="nm">' + esc(i.name) + (sub ? '<span class="op">' + esc(sub) + '</span>' : '') + '</div>' +
+      '<div class="pr">' + i.qty + ' \u00d7 ' + money0(i.price) + '</div></div>';
+  });
+  html += '<div class="bill"><div class="bh">Bill</div>' + billHTML(b) + '</div>';
+  if (o.note) html += '<p class="hint">Note for the counter: ' + esc(o.note) + '</p>';
+  html += '<button class="btn ghost" id="newOrder">Order something else</button>';
+  html += '</div>';
+  el.innerHTML = html;
+  $("newOrder").onclick = () => show("menu");
+  if (o.local) startLocalPoll();
+  else if (o.id) startOrderPoll(o.id);
+}
+
+function startLocalPoll(){
+  stopOrderPoll();
+  orderTimer = setInterval(() => {
+    if (VIEW !== "order") return;
+    let o = null; try{ o = JSON.parse(store.get("mg_order") || "null"); }catch(e){}
+    if (!o || !o.local) return;
+    const row = localOrders().find(x => String(x.id) === String(o.id));
+    if (row && row.status !== o.status){
+      o.status = row.status;
+      store.set("mg_order", JSON.stringify(o));
+      renderOrder();
+      if (o.status === "ready") toast("Your number is ready - collect at the counter");
+    }
+  }, 3000);
+}
+
+function startOrderPoll(id){
+  stopOrderPoll();
+  orderTimer = setInterval(async () => {
+    if (VIEW !== "order") return;
+    const r = await sbFetch("orders?select=status&id=eq." + encodeURIComponent(id));
+    if (r.error || !r.data || !r.data.length) return;
+    let o = null; try{ o = JSON.parse(store.get("mg_order") || "null"); }catch(e){}
+    if (!o) return;
+    if (r.data[0].status !== o.status){
+      o.status = r.data[0].status;
+      store.set("mg_order", JSON.stringify(o));
+      renderOrder();
+      if (o.status === "ready") toast("Your number is ready - collect at the counter");
+    }
+  }, 6000);
+}
+function stopOrderPoll(){ if (orderTimer){ clearInterval(orderTimer); orderTimer = null; } }
+
+/* ================= owner screen ================= */
+let ownerTimer = null;
+function startOwnerPoll(){ stopOwnerPoll(); ownerTimer = setInterval(() => { if (VIEW === "owner") loadOwner(); }, 6000); }
+function stopOwnerPoll(){ if (ownerTimer){ clearInterval(ownerTimer); ownerTimer = null; } }
+
+function ownerCards(rows){
+  if (!rows.length) return '<div class="empty">No orders yet.<br>Open this page on a phone, go to the menu and place one.</div>';
+  return rows.map(o => {
+    const when = new Date(o.created_at);
+    const hh = String(when.getHours()).padStart(2,"0") + ":" + String(when.getMinutes()).padStart(2,"0");
+    const items = (o.items || []).map(i => i.qty + " \u00d7 " + esc(i.name) +
+      ((i.opt || (i.prefs && i.prefs.length)) ? " <span class=\"op\">" + esc([i.opt, (i.prefs||[]).join(", ")].filter(Boolean).join(" \u00b7 ")) + "</span>" : "")).join("<br>");
+    const st = o.status || "new";
+    const stTxt = st === "ready" ? "Ready" : st === "collected" ? "Collected" : "New";
+    const act = st === "new"
+      ? '<button class="oact rdy" data-ready="' + esc(o.id) + '">Mark ready</button>'
+      : st === "ready" ? '<button class="oact gray" data-done="' + esc(o.id) + '">Mark collected</button>' : '';
+    return '<div class="ocard ' + st + '">' +
+      '<div class="ohead"><div class="otok">' + esc(o.token) + '</div>' +
+      '<div class="meta">Token ' + esc(o.token) + ' &middot; ' + hh + '<br>' + esc(SHOP.branch) + '</div>' +
+      '<span class="st ' + st + '">' + stTxt + '</span></div>' +
+      '<div class="oitems">' + items + '</div>' +
+      (o.note ? '<div class="onote">Note: ' + esc(o.note) + '</div>' : '') +
+      '<div class="ofoot"><span class="amt">' + money0(o.total) + '</span>' + act + '</div></div>';
+  }).join("");
+}
+
+function bindOwner(box){
+  box.querySelectorAll("[data-ready]").forEach(b => b.onclick = () => setStatus(b.dataset.ready, "ready"));
+  box.querySelectorAll("[data-done]").forEach(b => b.onclick = () => setStatus(b.dataset.done, "collected"));
+}
+
+function renderOwner(){
+  const el = $("v-owner");
+  const demo = isDemo();
+  el.innerHTML = '<div class="ownerbar"><b style="font-size:13px">Counter screen</b>' +
+    (demo ? '<span class="live demo"><span class="d"></span>Demo mode</span>'
+          : '<span class="live"><span class="d"></span>Connected</span>') + '</div>' +
+    (demo
+      ? '<div class="warn"><b>Demo mode.</b> These orders are saved in this browser only, on this device. Nothing is sent to a server and no one else sees them. Open settings and add your Supabase project URL and publishable key to keep orders properly.</div>'
+      : '<div class="warn">Demo build. Anyone with this link can see these orders, and anyone can change a status, because the public key reads and updates this table. A real shop would need logins before using this.</div>') +
+    '<div id="ownerList"><p class="statusnote" style="margin-top:16px">Loading orders&hellip;</p></div>' +
+    '<div class="pad" style="padding:0 14px 18px"><button class="btn ghost" id="ownSet">' +
+      (demo ? "Connect an order list" : "Settings") + '</button></div>';
+  $("ownSet").onclick = openSettings;
+  loadOwner();
+}
+
+async function loadOwner(){
+  const box = $("ownerList"); if (!box) return;
+  if (isDemo()){
+    box.innerHTML = ownerCards(localOrders());
+    bindOwner(box);
+    return;
+  }
+  const r = await sbFetch("orders?select=id,token,created_at,items,total,status,note&order=created_at.desc&limit=40");
+  if (r.error){
+    box.innerHTML = '<div class="warn">' + esc(sbErrText(r.error, "the order list")) + '</div>';
+    return;
+  }
+  box.innerHTML = ownerCards(r.data || []);
+  bindOwner(box);
+}
+
+async function setStatus(id, status){
+  if (isDemo()){
+    localSetStatus(id, status);
+    let cur = null; try{ cur = JSON.parse(store.get("mg_order") || "null"); }catch(e){}
+    if (cur && String(cur.id) === String(id)){ cur.status = status; store.set("mg_order", JSON.stringify(cur)); }
+    toast(status === "ready" ? "Marked ready" : "Marked collected");
+    loadOwner();
+    return;
+  }
+  const r = await sbFetch("orders?id=eq." + encodeURIComponent(id), { method:"PATCH", body:{status:status}, headers:{"Prefer":"return=minimal"} });
+  if (r.error){ toast(sbErrText(r.error, "the order list")); return; }
+  toast(status === "ready" ? "Marked ready" : "Marked collected");
+  loadOwner();
+}
+
+/* ================= settings ================= */
+function openSettings(){
+  const cfg = sbConfig();
+  const demo = isDemo();
+  openSheet("Settings",
+    '<div class="paybox" style="margin-bottom:12px"><b>Orders: ' + (demo ? "demo mode" : "connected to your Supabase project") + '</b><p>' +
+      (demo ? "Orders are saved in this browser only, on this device. That is the default: the demo works the moment you open the link, with nothing to set up."
+            : "Orders go to the Supabase table you set up, so the counter screen reads them from there.") + '</p></div>' +
+    '<div class="fld"><label>Groq API key (starts with gsk_)</label>' +
+      '<input id="setKey" type="password" autocomplete="off" placeholder="gsk_..." value="' + esc(groqKey()) + '">' +
+      '<p class="sub">Free key from console.groq.com/keys. It stays in this browser only, in local storage. Nothing is baked into this page.</p>' +
+      '<div id="keyMsg"></div></div>' +
+    '<div class="fld"><label>Supabase project URL</label>' +
+      '<input id="setUrl" placeholder="https://yourproject.supabase.co" value="' + esc(cfg ? cfg.url : "") + '"></div>' +
+    '<div class="fld"><label>Supabase publishable key</label>' +
+      '<input id="setSbKey" placeholder="sb_publishable_..." value="' + esc(cfg ? cfg.key : "") + '">' +
+      '<p class="sub">This key is public by design. Because the owner screen has to read orders with it, anyone who has this key can read the order list, and change a status. That is fine for a demo, not for a live shop.</p></div>' +
+    '<button class="btn ghost" id="resetBtn">Reset this demo (clears keys, cart and order on this device)</button>',
+    '<button class="btn" id="saveSet">Save</button>' +
+    '<button class="btn mango" id="testKey" style="margin-top:8px">Save &amp; test the Groq key</button>' +
+    (demo ? '' : '<button class="btn ghost" id="demoBtn" style="margin-top:8px">Back to demo mode (keep orders on this device)</button>'));
+  $("saveSet").onclick = () => {
+    store.set("mg_groq_key", $("setKey").value.trim());
+    store.set("mg_sb_url", $("setUrl").value.trim());
+    store.set("mg_sb_key", $("setSbKey").value.trim());
+    closeSheet();
+    toast(isDemo() ? "Saved - still demo mode, orders stay on this device" : "Saved - orders now go to your Supabase project");
+    if (VIEW === "owner") renderOwner();
+  };
+  $("testKey").onclick = async () => {
+    store.set("mg_groq_key", $("setKey").value.trim());
+    store.set("mg_sb_url", $("setUrl").value.trim());
+    store.set("mg_sb_key", $("setSbKey").value.trim());
+    const msg = $("keyMsg");
+    if (!hasGroq()){ msg.innerHTML = '<p class="errline">That does not look like a Groq key. It should start with gsk_.</p>'; return; }
+    msg.innerHTML = '<p class="okline">Checking the key&hellip;</p>';
+    const d = await discoverModel();
+    if (d.error){ msg.innerHTML = '<p class="errline">' + esc(d.error.text) + '</p>'; return; }
+    store.set("mg_model", d.model);
+    msg.innerHTML = '<p class="okline">Key works. Suggestions will use ' + esc(d.model) + ' on Groq.</p>';
+  };
+  if ($("demoBtn")) $("demoBtn").onclick = () => {
+    store.del("mg_sb_url"); store.del("mg_sb_key");
+    closeSheet(); toast("Back to demo mode"); if (VIEW === "owner") renderOwner();
+  };
+  $("resetBtn").onclick = () => {
+    ["mg_groq_key","mg_sb_url","mg_sb_key","mg_cart","mg_order","mg_model","mg_orders"].forEach(k => store.del(k));
+    CART = []; saveCart(); closeSheet(); toast("Reset"); show("scan");
+  };
+}
+
+/* ================= Groq ================= */
+const GROQ_PREF = ["openai/gpt-oss-20b","llama-3.1-8b-instant","llama-3.3-70b-versatile","openai/gpt-oss-120b","qwen/qwen3-27b"];
+const GROQ_SKIP = /whisper|tts|guard|embed|vision|playai|distil/i;
+
+function groqErr(status, body){
+  let msg = "", raw = "";
+  try{ const j = JSON.parse(body); msg = (j.error && (j.error.message || j.error)) || ""; }catch(e){ msg = String(body).slice(0,160); }
+  raw = "HTTP " + status + (msg ? " - " + msg : "");
+  const all = String(msg).toLowerCase();
+  let text = "Groq said " + status + ": " + (msg || "no message");
+  if (status === 401 || /invalid api key|unauthor|api key/i.test(all)) text = "Groq refused that key (401). Copy the whole key again from console.groq.com/keys, with no spaces.";
+  else if (status === 403) text = "Groq said 403: this key is not allowed to use that model.";
+  else if (status === 404) text = "Groq said 404: that model is not available to this key.";
+  else if (status === 429) text = "Groq said 429: this key's limit is used up for now. Try again in a minute.";
+  else if (status >= 500) text = "Groq had a server error (" + status + ").";
+  return {text:text, raw:raw, status:status};
+}
+
+async function discoverModel(){
+  const key = groqKey();
+  try{
+    const res = await fetch("https://api.groq.com/openai/v1/models", { headers:{ "Authorization":"Bearer " + key } });
+    const text = await res.text();
+    if (!res.ok) return {error: groqErr(res.status, text)};
+    const j = JSON.parse(text);
+    const ids = (j.data || []).map(m => m.id).filter(id => !GROQ_SKIP.test(id));
+    if (!ids.length) return {error:{text:"Groq listed no usable models for this key.", raw:"no models"}};
+    const rank = n => { const i = GROQ_PREF.indexOf(n); return i < 0 ? 99 : i; };
+    ids.sort((a,b) => rank(a) - rank(b));
+    const saved = store.get("mg_model");
+    if (saved && ids.indexOf(saved) >= 0) return {model:saved};
+    for (const m of ids.slice(0,5)){
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + key},
+        body: JSON.stringify({model:m, messages:[{role:"user",content:"Say OK"}], max_tokens:4, temperature:0})
+      });
+      if (r.ok) return {model:m};
+    }
+    return {model:ids[0]};
+  }catch(e){
+    return {error:{text:"The browser could not reach Groq (" + ((e && e.name) || "error") + ").", raw:String((e && e.message) || e)}};
+  }
+}
+
+async function streamGroq(model, messages, onDelta){
+  const key = groqKey();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  try{
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer " + key},
+      body: JSON.stringify({ model:model, messages:messages, stream:true, temperature:0.5, max_tokens:320 }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) return {error: groqErr(res.status, await res.text())};
+    if (!res.body) return {error:{text:"Groq sent no stream."}};
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", full = "";
+    while (true){
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, {stream:true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i+1);
+        if (line.indexOf("data:") !== 0) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try{
+          const j = JSON.parse(payload);
+          const t = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || "";
+          if (t){ full += t; onDelta(full); }
+        }catch(e){}
+      }
+    }
+    return full.trim() ? {text:full} : {error:{text:"Groq sent an empty answer."}};
+  }catch(e){
+    return {error:{text:"The browser could not reach Groq (" + ((e && e.name) || "error") + ")."}};
+  }finally{ clearTimeout(timer); }
+}
+
+/* ================= AI: help me choose ================= */
+function menuForPrompt(){
+  return MENU.map(c => c.name.toUpperCase() + "\n" + c.groups.map(g =>
+    g.name + ": " + g.items.map(it => it[0] + " \u20B9" + it[1] + (it[2] ? " (with/without boba \u20B9" + it[2][0][1] + "/" + it[2][1][1] + ")" : "")).join(", ")
+  ).join("\n")).join("\n\n");
+}
+
+const AI_SYSTEM = "You help a customer choose at MANGO'S, an ice cream, waffle and shake shop in Nagawara, Bengaluru. " +
+  "Recommend ONLY from the MENU below. Never invent an item, a price, a size or a combination that is not on the list. " +
+  "Answer in 2 to 4 short sentences, plain simple English. Name one or two items with their price in rupees, and say in plain words why they fit. " +
+  "If nothing on the menu fits what they asked, say that honestly and name the closest thing on the menu. " +
+  "Never call something a bestseller or say it is popular: you do not know the shop's sales. " +
+  "Do not talk about health, allergies or medicine beyond what the menu says.\n\nMENU\n" + menuForPrompt();
+
+function matchMenu(text){
+  const t = String(text).toLowerCase();
+  const hits = [];
+  Object.keys(ITEMS).forEach(id => {
+    const n = ITEMS[id].n.toLowerCase();
+    if (n.length >= 4 && t.indexOf(n) >= 0) hits.push(ITEMS[id]);
+  });
+  const seen = {};
+  return hits.filter(h => { if (seen[h.n]) return false; seen[h.n] = 1; return true; }).slice(0,4);
+}
+
+function openAIChoose(){
+  if (!hasGroq()){
+    openSheet("Suggestions are off",
+      '<p class="hint" style="font-size:12.5px">Add a free Groq key in settings and this button will read the real menu and suggest something. No key is built into this page.</p>',
+      '<button class="btn" id="aiSet">Open settings</button>');
+    $("aiSet").onclick = () => { closeSheet(); openSettings(); };
+    return;
+  }
+  openSheet("Help me choose",
+    '<div class="optlabel">What are you in the mood for?</div>' +
+    '<div class="pills" id="mood">' +
+      ["Something chocolatey","Something cold","Not too sweet","Something to share","Something crunchy","A coffee fix"]
+        .map(m => '<button class="pill" data-mood="' + esc(m) + '">' + esc(m) + '</button>').join("") + '</div>' +
+    '<div class="fld" style="margin-top:12px"><label>Or say it in your own words</label>' +
+      '<input id="crave" placeholder="e.g. something with mango, under 150" maxlength="120"></div>' +
+    '<div class="aiout" id="aiOut"></div>',
+    '<button class="btn mango" id="aiGo">Suggest something</button>');
+  let mood = "";
+  $("mood").querySelectorAll("[data-mood]").forEach(b => b.onclick = () => {
+    mood = (mood === b.dataset.mood) ? "" : b.dataset.mood;
+    $("mood").querySelectorAll("[data-mood]").forEach(x => x.classList.toggle("on", x.dataset.mood === mood));
+  });
+  $("aiGo").onclick = async () => {
+    const own = $("crave").value.trim();
+    const ask = [mood, own].filter(Boolean).join(". ") || "I want something nice, you pick";
+    const out = $("aiOut");
+    out.innerHTML = '<span class="spin" style="border-color:#cfd8e0;border-top-color:#12263f"></span> Reading the menu&hellip;';
+    const d = await discoverModel();
+    if (d.error){ out.innerHTML = '<p class="errline">' + esc(d.error.text) + '</p>'; return; }
+    store.set("mg_model", d.model);
+    const r = await streamGroq(d.model, [
+      { role:"system", content:AI_SYSTEM },
+      { role:"user", content:"I am at the counter. " + ask }
+    ], txt => { out.textContent = txt; });
+    if (r.error){ out.innerHTML = '<p class="errline">' + esc(r.error.text) + '</p>'; return; }
+    const hits = matchMenu(r.text);
+    if (!hits.length){
+      out.innerHTML = esc(r.text) + '<p class="errline">None of that matches an item on the board, so treat it as an idea, not an order. The menu above is the only thing you can actually order.</p>';
+    } else {
+      out.innerHTML = esc(r.text) + '<p class="okline">On the menu: ' + hits.map(h => esc(h.n) + " " + money0(h.p)).join(" &middot; ") + '</p>';
+    }
+  };
+}
+
+/* ================= AI: what's popular (from real orders) ================= */
+async function openAIPopular(){
+  openSheet("What people ordered here",
+    '<div id="popBox"><p class="hint">Counting orders placed in this app&hellip;</p></div>' +
+    '<p class="hint">This counts only orders placed in this app, not the shop\'s own sales. Nothing here is guessed.</p>',
+    '<button class="btn ghost" id="popClose">Close</button>');
+  $("popClose").onclick = closeSheet;
+  const box = $("popBox");
+  let rows = [];
+  if (isDemo()){
+    rows = localOrders().slice(0,100);
+  } else {
+    const r = await sbFetch("orders?select=items&order=created_at.desc&limit=100");
+    if (r.error){ box.innerHTML = '<p class="errline">' + esc(sbErrText(r.error, "the order list")) + '</p>'; return; }
+    rows = r.data || [];
+  }
+  if (!rows.length){
+    box.innerHTML = '<p class="hint" style="font-size:12.5px">No orders yet, so there is no honest bestseller to show. Place one from the menu and it will appear here.</p>';
+    return;
+  }
+  const counts = {}, prices = {};
+  rows.forEach(o => (o.items || []).forEach(i => {
+    const n = i.name; counts[n] = (counts[n] || 0) + (i.qty || 1);
+    if (i.price) prices[n] = i.price;
+  }));
+  const top = Object.keys(counts).sort((a,b) => counts[b] - counts[a]).slice(0,5);
+  box.innerHTML = '<div class="bh" style="font-size:10.5px;font-weight:800;letter-spacing:1px;color:#6b7c8f;text-transform:uppercase;margin-bottom:6px">From the last ' + rows.length + ' order' + (rows.length === 1 ? '' : 's') + '</div>' +
+    top.map((n,i) => '<div class="poprow"><span class="rank">' + (i+1) + '</span><span class="nm">' + esc(n) + '</span>' +
+      '<span class="ct">' + counts[n] + ' ordered</span><span class="pr">' + (prices[n] ? money0(prices[n]) : "") + '</span></div>').join("");
+}
+
+/* ================= QR sheet ================= */
+function openQR(){
+  openSheet("The QR at the counter",
+    (QR_SRC ? '<div style="text-align:center;padding:6px 0 2px"><img src="' + QR_SRC + '" alt="QR code" style="width:230px;height:230px;border-radius:12px"></div>' : '') +
+    '<p class="hint" style="text-align:center">Print this and stick it at the counter. A phone camera opens this demo straight on the menu.</p>' +
+    '<p class="hint" style="text-align:center;word-break:break-all;color:#14263a">' + esc(location.href.split("#")[0]) + '</p>',
+    '<button class="btn ghost" id="qrClose">Close</button>');
+  $("qrClose").onclick = closeSheet;
+}
+
+/* ================= boot ================= */
+function boot(){
+  loadCart(); paintCartCount();
+  if (QR_SRC){ $("qrImg").src = QR_SRC; $("qrImg").style.display = "block"; $("qrPh").style.display = "none"; }
+  renderChips();
+
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.v));
+  $("gear").onclick = openSettings;
+  $("ownBtn").onclick = () => show("owner");
+  $("back").onclick = () => show("menu");
+  $("startBtn").onclick = () => show("menu");
+  $("showQrBtn").onclick = openQR;
+  $("sheetX").onclick = closeSheet;
+  $("scrim").onclick = closeSheet;
+  $("aiHelp").onclick = openAIChoose;
+  $("aiPop").onclick = openAIPopular;
+
+  /* long-press the logo for the counter screen */
+  let lp = null;
+  const logo = $("logo");
+  const start = () => { lp = setTimeout(() => { show("owner"); toast("Counter screen"); }, 700); };
+  const stop = () => { if (lp){ clearTimeout(lp); lp = null; } };
+  logo.addEventListener("touchstart", start, {passive:true});
+  logo.addEventListener("touchend", stop);
+  logo.addEventListener("touchmove", stop, {passive:true});
+  logo.addEventListener("mousedown", start);
+  logo.addEventListener("mouseup", stop);
+  logo.addEventListener("mouseleave", stop);
+
+  show("scan");
+}
+document.addEventListener("DOMContentLoaded", boot);
+
+</script>
+</body>
+</html>
+
